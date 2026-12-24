@@ -105,23 +105,30 @@ def background(split="train"):
     if split=="train": return {l:tuple(np.load(L/f"bg-{l}-{k}.npy",mmap_mode="r") for k in("clean","n0")) for l in("pl","en")}  # flat.py
     return {l:tuple(np.load(D/f"distill/{split}-{l}.npz")[k] for k in("clean","n0")) for l in("pl","en")}
 
-def evaluate(name,model,see=76,hop=8,size_note="",match=distances,normalise=True,per_hour=.5,save=True):
+def evaluate(name,model,see=76,hop=8,size_note="",match=distances,normalise=True,per_hour=.5,save=True,before=0):
     """Percent missed / wrongly fired when 6 h of validation sound (speech, noisy speech, noise) gives 3 false triggers.
     match(take, stream) -> distance per step (both unit vectors if normalise). Lower is better everywhere;
     score is the mean of real_noisy, real_other, family_noisy and the mean of the two near_*;
-    plus_minus is one standard error of it over speakers and families."""
+    plus_minus is one standard error of it over speakers and families.
+    before=600 puts 6 s of other speech right up to 0.3 s before each test phrase, instead of quiet; takes stay
+    in quiet. Models that adapt to earlier sound must also pass this."""
     t0=time.time(); val=pickle.load(open(L/"val.pkl","rb")); neg=model(np.load(L/"val-neg.npy")); hz=100/hop
     if normalise: mu,sd=neg.mean(0),neg.std(0)+1e-6; N=lambda x: unit((x-mu)/sd)
     else: N=lambda x: x
     neg=N(neg); K=round(len(neg)/hz/3600*per_hour); g=int(1.5*hz); res=defaultdict(list); who=[]
+    raw=np.load(L/"val-neg.npy",mmap_mode="r"); q0=np.random.default_rng(12)
+    def put(m):
+        if not before: return m
+        j=int(q0.integers(len(raw)-before)); return np.concatenate([raw[j:j+before],m[LEAD-30:]])
+    skip=max(0,int(np.ceil((before+30-see)/hop))) if before else 0  # triggers during the earlier speech do not count
     for t in val:
-        for k in("clean","noisy","near"): t["e"+k]=[N(model(m)) for m in t[k]]
+        for k in("clean","noisy","near"): t["e"+k]=[N(model(put(m))) for m in t[k]]
         t["et"]=[N(model(m))[max(0,int(np.ceil((LEAD+min(25,see//3)-see)/hop))):int((LEAD+n+5-see)/hop)+1] for m,n in t["take"]]
     for t in val:
         n0={k:len(v) for k,v in res.items()}; near=lambda s: np.min([match(q,s) for q in t["et"]],axis=0)
         d=near(neg).copy(); pk=[]
         for _ in range(K+1): j=int(d.argmin()); pk.append(d[j]); d[max(0,j-g):j+g]=np.inf
-        th=pk[-1]; miss=lambda S:[near(s).min()>=th for s in S]; k=t["kind"]
+        th=pk[-1]; miss=lambda S:[near(s)[skip:].min()>=th for s in S]; k=t["kind"]
         res[k+"_clean"]+=miss(t["eclean"]); res[k+"_noisy"]+=miss(t["enoisy"]); res["near_"+k]+=[not m for m in miss(t["enear"])]
         if k=="real": res["real_other"]+=miss([u["eclean"][0] for u in val if u["kind"]=="real" and u["phrase"]==t["phrase"] and u is not t])
         who+=[{k:(len(v)-n0.get(k,0),float(np.sum(v[n0.get(k,0):]))) for k,v in res.items() if len(v)>n0.get(k,0)}]
