@@ -18,4 +18,10 @@ The sensitivity is set on the same 6 h, so these are optimistic.
 | Copy, width 32 | 11,456 | 1.9 | 42.1 | 27.7 | 44.5 | 7.9 | 32.4 |
 | Copy, width 16 | 4,464 | 2.9 | 57.4 | 30.8 | 24.5 | 13.3 | 46.3 |
 
-Copies had 8 minutes of training on one CPU core each.
+| Copy, width 64, longer training | 33,120 | 2.4 | 19.5 | 25.2 | 25.5 | 5.8 | 24.7 |
+| Copy, width 32, longer training | 11,456 | 2.4 | 29.5 | 23.5 | 37.5 | 7.9 | 33.6 |
+
+Copies had 8 minutes of training on one CPU core each; "longer" is 40 minutes on two.
+Longer training helped with noise and other speakers, but not with telling similar
+phrases apart: with one real take enrolled (`one_take.py`), similar phrases fired 14%
+of the time before and 23% after for width 64.
