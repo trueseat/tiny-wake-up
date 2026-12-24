@@ -102,6 +102,7 @@ def training_clips():
     return out
 def background(split="train"):
     """Real speech for negatives: {language: (clean, noisy)} mel streams, about 12 h each."""
+    if split=="train": return {l:tuple(np.load(L/f"bg-{l}-{k}.npy",mmap_mode="r") for k in("clean","n0")) for l in("pl","en")}  # flat.py
     return {l:tuple(np.load(D/f"distill/{split}-{l}.npz")[k] for k in("clean","n0")) for l in("pl","en")}
 
 def evaluate(name,model,see=76,hop=8,size_note="",match=distances,normalise=True,per_hour=.5,save=True):
