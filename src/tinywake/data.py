@@ -43,6 +43,11 @@ CLIP_FRAMES = WINDOW_FRAMES + SLACK_FRAMES
 COPIES = 4  # augmented versions of each training clip
 
 
+def phrase_folder(data: Path, kind: str) -> Path:
+    """Data that depends on the phrase has its own folder, so the rest is reused."""
+    return data / kind / "-".join("".join(c if c.isalnum() else " " for c in PHRASE).lower().split())
+
+
 def download(data: Path, name: str) -> None:
     raw, out = data / "raw", data / "audio" / name
     if out.exists():
@@ -100,7 +105,7 @@ def _speakers(voice: Path) -> list[int | None]:
 
 
 def synthesize(data: Path, split: str) -> None:
-    out = data / "speech" / f"{split}.npz"
+    out = phrase_folder(data, "speech") / f"{split}.npz"
     if out.exists():
         return
     needed = tts.TEST_VOICES if split == "test" else [tts.MAIN_VOICE]
@@ -120,9 +125,9 @@ def synthesize(data: Path, split: str) -> None:
 
 
 def load_clips(data: Path, split: str):
-    saved = np.load(data / "speech" / f"{split}.npz")
+    saved = np.load(phrase_folder(data, "speech") / f"{split}.npz")
     clips = np.split(saved["audio"].astype(np.float32), saved["ends"][:-1])
-    return clips, saved["labels"], saved["voices"]
+    return clips, saved["labels"], saved["voices"], saved["texts"]
 
 
 def speech_files(data: Path, split: str) -> list[Path]:
@@ -199,12 +204,15 @@ def _run(job) -> np.ndarray:
 
 
 def make_features(data: Path, split: str) -> None:
-    """Writes phrase.npy, other.npy (clips) and talk.npy (one long stream)."""
-    out = data / "features" / split
-    if (out / "talk.npy").exists():
-        return
-    out.mkdir(parents=True, exist_ok=True)
-    clips, labels, _ = load_clips(data, split)
+    """Writes phrase and other (clips), and talk (one long stream, any phrase)."""
+    folder = phrase_folder(data, "features")
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = {
+        "phrase": folder / f"{split}-phrase.npy",
+        "other": folder / f"{split}-other.npy",
+        "talk": data / "features" / f"{split}-talk.npy",
+    }
+    clips, labels, _, _ = load_clips(data, split)
     phrase = [c for c, y in zip(clips, labels) if y == 1 and len(c) <= WINDOW_SAMPLES]
     other = [c for c, y in zip(clips, labels) if y == 0]
     copies = COPIES if split == "train" else 1
@@ -214,12 +222,15 @@ def make_features(data: Path, split: str) -> None:
         + [("half", c, (k, i, 2)) for k in range(copies // 2 or 1) for i, c in enumerate(phrase)],
         "talk": [("recording", p, (i, 3)) for i, p in enumerate(speech_files(data, split))],
     }
+    jobs = {name: todo for name, todo in jobs.items() if not paths[name].exists()}
+    if not jobs:
+        return
     with mp.get_context("spawn").Pool(os.cpu_count(), _start, (data, split)) as pool:
         for name, todo in jobs.items():
             print(f"features: {split} {name} ({len(todo)})", flush=True)
             parts = pool.map(_run, todo, chunksize=32)
             array = np.concatenate(parts) if name == "talk" else np.stack(parts)
-            np.save(out / f"{name}.npy", array)
+            np.save(paths[name], array)
 
 
 def build(data: Path) -> None:

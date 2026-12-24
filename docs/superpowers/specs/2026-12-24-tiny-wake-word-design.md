@@ -8,7 +8,7 @@ Explore how small a usable wake-phrase detector can be. First milestone: a live
 microphone demo on a laptop. After that, shrink the model until accuracy breaks.
 
 ## Goals
-- One fixed phrase of three or more syllables. *(call)* "Hey Juniper", one constant in `config.py`.
+- One fixed phrase: "Hey Ada" (chosen by the owner), one constant in `config.py`.
 - Under about 50,000 parameters, about 50 KB as 8-bit.
 - Under 0.5 false triggers per hour of ordinary audio, under 5% of wake-ups missed.
 - Three commands: generate data, train, listen.

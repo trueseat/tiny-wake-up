@@ -65,7 +65,7 @@ def _file_scores(path: Path) -> tuple[float, np.ndarray]:
 def evaluate(model: Path, data: Path) -> dict:
     from .data import load_clips, speech_files
 
-    clips, labels, voices = load_clips(data, "test")
+    clips, labels, voices, texts = load_clips(data, "test")
     threshold = Detector(model).threshold
     report: dict = {"model": model.name, "bytes": model.stat().st_size, "threshold": threshold}
     with mp.get_context("spawn").Pool(os.cpu_count(), _start, (model, data)) as pool:
@@ -78,6 +78,10 @@ def evaluate(model: Path, data: Path) -> dict:
                 "missed_by_voice": {
                     str(v): round(float(1 - fired[(labels == 1) & (voices == v)].mean()), 3)
                     for v in np.unique(voices)
+                },
+                "phrases_that_wrongly_fire": {
+                    str(t): f"{fired[texts == t].sum()} of {(texts == t).sum()}"
+                    for t in np.unique(texts[labels == 0]) if fired[texts == t].any()
                 },
             }
         results = pool.map(_file_scores, speech_files(data, "test"), chunksize=16)

@@ -4,7 +4,7 @@ import pytest
 torch = pytest.importorskip("torch")
 
 from tinywake.config import SAMPLE_RATE, WINDOW_FRAMES
-from tinywake.data import SLACK_FRAMES
+from tinywake.data import SLACK_FRAMES, phrase_folder
 from tinywake.detector import Detector
 from tinywake.features import log_mel
 from tinywake.model import WakeNet, parameter_count
@@ -24,11 +24,13 @@ def test_loudness_does_not_change_the_score():
 @pytest.fixture
 def exported(tmp_path):
     rng = np.random.default_rng(0)
+    folder = phrase_folder(tmp_path, "features")
+    folder.mkdir(parents=True)
     for name in ("phrase", "other"):
-        np.save(tmp_path / f"{name}.npy", rng.normal(size=(8, WINDOW_FRAMES + SLACK_FRAMES, 40)))
-    np.save(tmp_path / "talk.npy", rng.normal(size=(2000, 40)))
+        np.save(folder / f"train-{name}.npy", rng.normal(size=(8, WINDOW_FRAMES + SLACK_FRAMES, 40)))
+    np.save(tmp_path / "features" / "train-talk.npy", rng.normal(size=(2000, 40)))
     model = WakeNet(16).eval()
-    export(model, tmp_path / "m", 0.4, Features(tmp_path), {})
+    export(model, tmp_path / "m", 0.4, Features(tmp_path, "train"), {})
     return model, tmp_path
 
 

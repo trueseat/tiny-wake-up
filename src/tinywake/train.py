@@ -9,7 +9,7 @@ import torch
 from torch import nn
 
 from .config import HOP, SAMPLE_RATE, STRIDE_FRAMES, WINDOW_FRAMES
-from .data import SLACK_FRAMES
+from .data import SLACK_FRAMES, phrase_folder
 from .detector import count_triggers
 from .model import WakeNet, parameter_count
 
@@ -17,10 +17,11 @@ TARGET_FALSE_PER_HOUR = 0.2  # on validation speech; stricter than the 0.5 goal
 
 
 class Features:
-    def __init__(self, folder: Path):
-        self.phrase = np.load(folder / "phrase.npy")
-        self.other = np.load(folder / "other.npy")
-        self.talk = np.load(folder / "talk.npy")
+    def __init__(self, data: Path, split: str):
+        folder = phrase_folder(data, "features")
+        self.phrase = np.load(folder / f"{split}-phrase.npy")
+        self.other = np.load(folder / f"{split}-other.npy")
+        self.talk = np.load(data / "features" / f"{split}-talk.npy")
         self.hard = np.zeros(0, np.int64)  # starts of talk windows the network got wrong
 
     def batch(self, rng, phrase=192, other=256, talk=576):
@@ -101,8 +102,8 @@ def validate(model, val: Features) -> dict:
 def train(data: Path, out: Path, width: int = 64, steps: int = 6000, seed: int = 0) -> dict:
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    features = Features(data / "features" / "train")
-    val = Features(data / "features" / "val")
+    features = Features(data, "train")
+    val = Features(data, "val")
     model = WakeNet(width)
     print(f"width {width}: {parameter_count(model)} parameters", flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-2)
@@ -125,9 +126,11 @@ def train(data: Path, out: Path, width: int = 64, steps: int = 6000, seed: int =
                 best = (key, result)
                 best_state = {k: v.clone() for k, v in model.state_dict().items()}
             if step < steps:
-                scores = window_scores(model, features.talk)
-                worst = np.argsort(scores)[-20_000:]
-                features.hard = worst * STRIDE_FRAMES
+                # A different third each time: scoring all 100 hours is slow.
+                third = len(features.talk) // 3
+                offset = (step // (steps // 6) % 3) * third
+                scores = window_scores(model, features.talk[offset : offset + third])
+                features.hard = offset + np.argsort(scores)[-8_000:] * STRIDE_FRAMES
     model.load_state_dict(best_state)
     result = {"width": width, "parameters": parameter_count(model), "validation": best[1]}
     export(model, out, best[1]["threshold"], features, result)

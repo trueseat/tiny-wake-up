@@ -1,15 +1,15 @@
 """Choices shared by data generation, training and the listener."""
 
-PHRASE = "Hey Juniper"
+PHRASE = "Hey Ada"
 
 # Phrases that sound close, or contain half of it. They must not trigger.
 NEAR_MISSES = [
-    "Hey Jupiter", "Hey Jennifer", "Hey June", "Hey Junior", "Hey Julia", "Hey Judy",
-    "Hey you", "Hey", "Juniper", "Jupiter", "Hey Jude", "Hey Uniper", "Hey Trooper",
-    "Hey, do you know her?", "Hey, you need her", "Say Jupiter", "Hey George",
-    "The juniper tree", "A juniper bush", "Juniper berries", "Gin and juniper",
-    "Hey Johnny", "Hey, super", "Hey Cooper", "May, June, or July", "Okay Juno",
-    "They do prefer", "Hey, soon upper", "Pay Jennifer", "Hey Ginger", "Hey Joe",
+    "Hey Ava", "Hey Ida", "Hey Adam", "Hey Eva", "Hey Ainsley", "Hey Amy", "Hey Abe",
+    "Hey Alan", "Hey Eddie", "Hey Aiden", "Hey April", "Hey Etta", "Hey Edda", "Hey Jada",
+    "Hey Dana", "Hey David", "Hey Data", "Hey you", "Hey", "Ada", "Okay Ada",
+    "Say data", "Play data", "They ate a", "Hey, a day", "Hey, they", "Hey, either",
+    "Hey, Laida", "Hey, eight", "Day after", "The data", "Hey, a dog", "Hated her",
+    "Pay later", "Hey, later", "Made a", "Stayed a day", "Hey, wait a minute",
 ]
 
 SAMPLE_RATE = 16_000
