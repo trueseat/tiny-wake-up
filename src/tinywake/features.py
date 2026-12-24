@@ -26,8 +26,11 @@ def log_mel(audio: np.ndarray) -> np.ndarray:
     if len(audio) < FRAME:
         return np.zeros((0, N_MELS), np.float32)
     frames = np.lib.stride_tricks.sliding_window_view(audio.astype(np.float32), FRAME)[::HOP]
-    power = np.abs(np.fft.rfft(frames * _HANN, N_FFT)) ** 2
-    return np.log(power.astype(np.float32) @ _FILTERS + 1e-6)
+    out = np.empty((len(frames), N_MELS), np.float32)
+    for i in range(0, len(frames), 10_000):  # in parts, so hours of audio fit in memory
+        power = np.abs(np.fft.rfft(frames[i : i + 10_000] * _HANN, N_FFT)) ** 2
+        out[i : i + 10_000] = np.log(power.astype(np.float32) @ _FILTERS + 1e-6)
+    return out
 
 
 class StreamingLogMel:
