@@ -13,29 +13,36 @@ import soundfile as sf
 
 from . import tts
 from .augment import Room, augment, rms
-from .config import NEAR_MISSES, PHRASE, SAMPLE_RATE, WINDOW_FRAMES, WINDOW_SAMPLES, HOP
+from .config import (
+    CONTAINS_PHRASE, HOP, NEAR_MISSES, PHRASE, PHRASE_FORMS, SAMPLE_RATE, SENTENCES,
+    WINDOW_FRAMES, WINDOW_SAMPLES,
+)
 from .features import log_mel
 
-SOURCES = {
-    "dev-clean": "12/dev-clean.tar.gz",
-    "test-clean": "12/test-clean.tar.gz",
-    "test-other": "12/test-other.tar.gz",
-    "train-clean-100": "12/train-clean-100.tar.gz",
-    "rirs_noises": "28/rirs_noises.zip",
+OPENSLR = "https://www.openslr.org/resources"
+FLEURS = "https://huggingface.co/datasets/google/fleurs/resolve/main/data/pl_pl/audio"
+SOURCES = {  # name: (archive name, address)
+    "dev-clean": ("dev-clean.tar.gz", f"{OPENSLR}/12/dev-clean.tar.gz"),
+    "test-clean": ("test-clean.tar.gz", f"{OPENSLR}/12/test-clean.tar.gz"),
+    "test-other": ("test-other.tar.gz", f"{OPENSLR}/12/test-other.tar.gz"),
+    "train-clean-100": ("train-clean-100.tar.gz", f"{OPENSLR}/12/train-clean-100.tar.gz"),
+    "fleurs-pl-train": ("fleurs-pl-train.tar.gz", f"{FLEURS}/train.tar.gz"),
+    "fleurs-pl-dev": ("fleurs-pl-dev.tar.gz", f"{FLEURS}/dev.tar.gz"),
+    "fleurs-pl-test": ("fleurs-pl-test.tar.gz", f"{FLEURS}/test.tar.gz"),
+    "mls-pl": ("mls-pl.tar.gz", "https://dl.fbaipublicfiles.com/mls/mls_polish_opus.tar.gz"),
+    "rirs_noises": ("rirs_noises.zip", f"{OPENSLR}/28/rirs_noises.zip"),
 }
-SPEECH = {"train": ["train-clean-100"], "val": ["dev-clean"], "test": ["test-clean", "test-other"]}
-
-SENTENCES = [
-    "What time does the meeting start tomorrow?", "I left my keys on the kitchen table.",
-    "Turn the lights down a little, please.", "The train was late again this morning.",
-    "Could you pass me the salt?", "We should paint the fence in June.",
-    "Hey, are you coming to dinner?", "She planted a new tree by the gate.",
-    "Play something quiet.", "He never told her about the letter.",
-    "It is going to rain later today.", "Hey, look at that.",
-    "The computer needs a new battery.", "Do you need paper or a pen?",
-    "They ordered soup and a sandwich.", "Set a timer for ten minutes.",
-]
-PHRASE_FORMS = [PHRASE, f"{PHRASE}.", f"{PHRASE}!", f"{PHRASE}?", PHRASE.replace(" ", ", ", 1)]
+# Folders of real speech. MLS comes with its own split by speaker.
+SPEECH = {
+    ("train", "en"): ["train-clean-100"],
+    ("val", "en"): ["dev-clean"],
+    ("test", "en"): ["test-clean", "test-other"],
+    ("train", "pl"): ["fleurs-pl-train", "mls-pl/mls_polish_opus/train"],
+    ("val", "pl"): ["fleurs-pl-dev", "mls-pl/mls_polish_opus/dev"],
+    ("test", "pl"): ["fleurs-pl-test", "mls-pl/mls_polish_opus/test"],
+}
+LANGUAGES = ("pl", "en")
+MOST_FILES = 10_000  # from MLS, to keep the arrays in memory
 
 SLACK_FRAMES = 40  # the phrase may end up to 0.4 s before the window does
 CLIP_SAMPLES = WINDOW_SAMPLES + SLACK_FRAMES * HOP
@@ -53,11 +60,12 @@ def download(data: Path, name: str) -> None:
     if out.exists():
         return
     raw.mkdir(parents=True, exist_ok=True)
-    archive = raw / Path(SOURCES[name]).name
+    archive_name, address = SOURCES[name]
+    archive = raw / archive_name
     if not archive.exists():
         print("downloading", archive.name, flush=True)
         part = archive.with_name(archive.name + ".part")
-        urllib.request.urlretrieve(f"https://www.openslr.org/resources/{SOURCES[name]}", part)
+        urllib.request.urlretrieve(address, part)
         part.rename(archive)
     print("unpacking", archive.name, flush=True)
     temporary = out.with_name(name + ".part")
@@ -72,54 +80,55 @@ def download(data: Path, name: str) -> None:
     temporary.rename(out)
 
 
-def script(split: str, voices: Path, rng) -> tuple[list[tts.Line], np.ndarray]:
-    """What each voice says. Labels: 1 for the phrase, 0 for anything else."""
-    if split == "test":
-        speakers = [
-            (v, s) for v in tts.TEST_VOICES
-            for s in _speakers(voices / f"{v}.onnx") for _ in range(15 if s is None else 4)
-        ]
-    else:
-        cut = tts.MAIN_SPEAKERS - tts.VALIDATION_SPEAKERS
-        ids = range(cut) if split == "train" else range(cut, tts.MAIN_SPEAKERS)
-        speakers = [(tts.MAIN_VOICE, s) for s in ids for _ in range(5)]
-        if split == "train":
-            speakers += [
-                (v, s) for v in tts.EXTRA_TRAIN_VOICES
-                for s in _speakers(voices / f"{v}.onnx") for _ in range(80)
-            ]
-    lines, labels = [], []
-    for voice, speaker in speakers:
-        for label, texts in ((1, PHRASE_FORMS), (0, NEAR_MISSES if rng.random() < 0.75 else SENTENCES)):
-            text = texts[rng.integers(len(texts))]
+def speakers(split: str, voices: Path) -> list[tuple[str, int | None]]:
+    """One entry per clip of the phrase."""
+    out = []
+    for voice, clips in tts.TEST_VOICES if split == "test" else tts.TRAIN_VOICES:
+        kept = tts.VALIDATION_SPEAKERS.get(voice, 0)
+        if split == "val" and not kept:
+            continue
+        n = tts.speaker_count(tts.fetch_voice(voices, voice))
+        ids = list(range(n)) if n > 1 else [None]
+        if split != "test":
+            ids = ids[n - kept :] if split == "val" else ids[: n - kept]
+        out += [(voice, s) for s in ids for _ in range(clips)]
+    return out
+
+
+def script(split: str, voices: Path, rng) -> tuple[list[tts.Line], list[int], list[str]]:
+    """What each voice says. Labels: 1 the phrase, 0 other, 2 starts with the phrase."""
+    sounds = tts.sounds(voices, PHRASE_FORMS + NEAR_MISSES + SENTENCES + CONTAINS_PHRASE)
+    lines, labels, texts = [], [], []
+    for i, (voice, speaker) in enumerate(speakers(split, voices)):
+        groups = [(1, PHRASE_FORMS), (0, NEAR_MISSES if rng.random() < 0.75 else SENTENCES)]
+        if split == "test" and i % 4 == 0:
+            groups.append((2, CONTAINS_PHRASE))
+        for label, choices in groups:
+            choice = choices[rng.integers(len(choices))]
+            said = sounds[choice]
+            # Most English voices never learned the Polish "ch", so they say "h".
+            if voice.startswith("en") or rng.random() < 0.2:
+                said = said.replace("x", "h")
             lines.append(tts.Line(
-                voice, speaker, text, float(rng.uniform(0.75, 1.4)), float(rng.uniform(0.4, 0.9))
+                voice, speaker, said, float(rng.uniform(0.75, 1.3)), float(rng.uniform(0.4, 0.9))
             ))
             labels.append(label)
-    return lines, np.array(labels)
-
-
-def _speakers(voice: Path) -> list[int | None]:
-    n = tts.speaker_count(voice)
-    return [None] if n == 1 else list(range(n))
+            texts.append(f"{choice[1]} ({choice[0]})")
+    return lines, labels, texts
 
 
 def synthesize(data: Path, split: str) -> None:
     out = phrase_folder(data, "speech") / f"{split}.npz"
     if out.exists():
         return
-    needed = tts.TEST_VOICES if split == "test" else [tts.MAIN_VOICE]
-    needed = needed + (tts.EXTRA_TRAIN_VOICES if split == "train" else [])
-    for voice in needed:
-        tts.fetch_voice(data / "voices", voice)
     rng = np.random.default_rng({"train": 1, "val": 2, "test": 3}[split])
-    lines, labels = script(split, data / "voices", rng)
+    lines, labels, texts = script(split, data / "voices", rng)
     print(f"speaking {len(lines)} {split} clips", flush=True)
     clips = tts.speak_all(data / "voices", lines)
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez(
         out, audio=np.concatenate(clips), ends=np.cumsum([len(c) for c in clips]),
-        labels=labels, texts=np.array([x.text for x in lines]),
+        labels=np.array(labels), texts=np.array(texts),
         voices=np.array([x.voice for x in lines]),
     )
 
@@ -130,8 +139,26 @@ def load_clips(data: Path, split: str):
     return clips, saved["labels"], saved["voices"], saved["texts"]
 
 
-def speech_files(data: Path, split: str) -> list[Path]:
-    return sorted(p for name in SPEECH[split] for p in (data / "audio" / name).rglob("*.flac"))
+def speech_files(data: Path, split: str, language: str) -> list[Path]:
+    out = []
+    for name in SPEECH[split, language]:
+        files = sorted(
+            p for p in (data / "audio" / name).rglob("*") if p.suffix in {".flac", ".wav", ".opus"}
+        )
+        if name.startswith("mls") and len(files) > MOST_FILES:
+            pick = np.random.default_rng(0).permutation(len(files))[:MOST_FILES]
+            files = [files[i] for i in sorted(pick)]
+        out += files
+    return out
+
+
+def read_speech(path: Path) -> np.ndarray:
+    audio, rate = sf.read(path, dtype="float32")
+    if rate != SAMPLE_RATE:
+        from scipy.signal import resample_poly
+
+        audio = resample_poly(audio, SAMPLE_RATE, rate).astype(np.float32)
+    return audio
 
 
 def place(clip: np.ndarray, end: int, total: int, talk, rng) -> np.ndarray:
@@ -159,11 +186,12 @@ class Maker:
 
     def __init__(self, data: Path, split: str):
         self.room = Room(data / "audio" / "rirs_noises" / "RIRS_NOISES", split)
-        self.files = speech_files(data, split)
+        self.files = {k: speech_files(data, split, k) for k in LANGUAGES}
 
     def talk(self, rng):
         def cut(n: int) -> np.ndarray:
-            audio, _ = sf.read(self.files[rng.integers(len(self.files))], dtype="float32")
+            files = self.files[LANGUAGES[rng.integers(len(LANGUAGES))]]
+            audio = read_speech(files[rng.integers(len(files))])
             start = rng.integers(max(1, len(audio) - n))
             piece = audio[start : start + n]
             return np.pad(piece, (0, n - len(piece)))
@@ -184,7 +212,7 @@ class Maker:
 
     def recording(self, path: Path, seed) -> np.ndarray:
         rng = np.random.default_rng(seed)
-        audio, _ = sf.read(path, dtype="float32")
+        audio = read_speech(path)
         if rng.random() < 0.7:
             audio = augment(audio, self.room, rng)
         return log_mel(audio).astype(np.float16)
@@ -210,7 +238,7 @@ def make_features(data: Path, split: str) -> None:
     paths = {
         "phrase": folder / f"{split}-phrase.npy",
         "other": folder / f"{split}-other.npy",
-        "talk": data / "features" / f"{split}-talk.npy",
+        **{f"talk-{k}": data / "features" / f"{split}-talk-{k}.npy" for k in LANGUAGES},
     }
     clips, labels, _, _ = load_clips(data, split)
     phrase = [c for c, y in zip(clips, labels) if y == 1 and len(c) <= WINDOW_SAMPLES]
@@ -220,7 +248,11 @@ def make_features(data: Path, split: str) -> None:
         "phrase": [("clip", c, (k, i, 0)) for k in range(copies) for i, c in enumerate(phrase)],
         "other": [("clip", c, (k, i, 1)) for k in range(copies) for i, c in enumerate(other)]
         + [("half", c, (k, i, 2)) for k in range(copies // 2 or 1) for i, c in enumerate(phrase)],
-        "talk": [("recording", p, (i, 3)) for i, p in enumerate(speech_files(data, split))],
+        **{
+            f"talk-{k}": [
+                ("recording", p, (i, 3)) for i, p in enumerate(speech_files(data, split, k))
+            ] for k in LANGUAGES
+        },
     }
     jobs = {name: todo for name, todo in jobs.items() if not paths[name].exists()}
     if not jobs:
@@ -229,7 +261,7 @@ def make_features(data: Path, split: str) -> None:
         for name, todo in jobs.items():
             print(f"features: {split} {name} ({len(todo)})", flush=True)
             parts = pool.map(_run, todo, chunksize=32)
-            array = np.concatenate(parts) if name == "talk" else np.stack(parts)
+            array = np.concatenate(parts) if name.startswith("talk") else np.stack(parts)
             np.save(paths[name], array)
 
 

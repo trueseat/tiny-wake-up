@@ -1,16 +1,50 @@
 """Choices shared by data generation, training and the listener."""
 
-PHRASE = "Hey Ada"
+PHRASE = "Hej Ada"
+
+# Everything spoken is written as (language, text). The language decides the
+# sounds; every voice then says those sounds with its own accent.
+PHRASE_FORMS = [
+    ("pl", "Hej Ada"), ("pl", "Hej Ada."), ("pl", "Hej Ada!"), ("pl", "Hej Ada?"),
+    ("pl", "Hej, Ada"), ("en", "Hey Ahda"),
+]
 
 # Phrases that sound close, or contain half of it. They must not trigger.
 NEAR_MISSES = [
-    "Hey Ava", "Hey Ida", "Hey Adam", "Hey Eva", "Hey Ainsley", "Hey Amy", "Hey Abe",
-    "Hey Alan", "Hey Eddie", "Hey Aiden", "Hey April", "Hey Etta", "Hey Edda", "Hey Jada",
-    "Hey Dana", "Hey David", "Hey Data", "Hey you", "Hey", "Ada", "Okay Ada",
-    "Say data", "Play data", "They ate a", "Hey, a day", "Hey, they", "Hey, either",
-    "Hey, Laida", "Hey, eight", "Day after", "The data", "Hey, a dog", "Hated her",
-    "Pay later", "Hey, later", "Made a", "Stayed a day", "Hey, wait a minute",
+    ("pl", text) for text in [
+        "Hej Ewa", "Hej Aga", "Hej Ala", "Hej Ania", "Hej Asia", "Hej Ata", "Hej Ida",
+        "Hej Edek", "Hej Magda", "Hej Wanda", "Hej Jagoda", "Hej Ola", "Hej Anna", "Hej Agata",
+        "Hej", "Ada", "Hej tam", "Hej, co tam", "Hej, a co", "Hej, a gdzie", "Hej, rada",
+        "Kanada", "zjada", "olej pada", "lepiej siada", "dalej gada", "wczoraj padało",
+        "mniej wypada", "tej wady", "kolej na dach", "Hej, dawaj", "Hej, Hania", "Hej, Adela",
+    ]
+] + [
+    ("en", text) for text in [
+        "Hey Adam", "Hey Otto", "Hey Ida", "Hey Adele", "Hey Anna", "Hey Etta", "Hey Emma",
+        "Hey", "Hey, a dog", "Hey, I do", "Hey, all day", "Hey, how do", "Hey, other",
+        "Hey, nada", "Hey, are they", "Hey Amanda", "Hey, not a", "They ought to",
+    ]
 ]
+
+SENTENCES = [
+    ("pl", text) for text in [
+        "Dzisiaj po południu ma padać deszcz.", "Zostawiłem klucze na stole w kuchni.",
+        "Czy możesz mi podać sól?", "Pociąg znowu się spóźnił.", "Zgaś światło w salonie.",
+        "Hej, idziesz na obiad?", "Nastaw minutnik na dziesięć minut.", "To dobra rada.",
+        "Kiedy zaczyna się spotkanie?", "Ona nigdy tam nie była.",
+    ]
+] + [
+    ("en", text) for text in [
+        "What time does the meeting start tomorrow?", "I left my keys on the kitchen table.",
+        "Turn the lights down a little, please.", "Could you pass me the salt?",
+        "Hey, are you coming to dinner?", "Play something quiet.", "Hey, look at that.",
+        "It is going to rain later today.", "Set a timer for ten minutes.",
+        "They ordered soup and a sandwich.",
+    ]
+]
+
+# These start with the whole phrase, so firing on them is expected. Test only.
+CONTAINS_PHRASE = [("pl", "Hej Adam"), ("pl", "Hej Adaś")]
 
 SAMPLE_RATE = 16_000
 FRAME = 400  # 25 ms

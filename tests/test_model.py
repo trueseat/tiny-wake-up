@@ -28,7 +28,8 @@ def exported(tmp_path):
     folder.mkdir(parents=True)
     for name in ("phrase", "other"):
         np.save(folder / f"train-{name}.npy", rng.normal(size=(8, WINDOW_FRAMES + SLACK_FRAMES, 40)))
-    np.save(tmp_path / "features" / "train-talk.npy", rng.normal(size=(2000, 40)))
+    for language in ("pl", "en"):
+        np.save(tmp_path / "features" / f"train-talk-{language}.npy", rng.normal(size=(2000, 40)))
     model = WakeNet(16).eval()
     export(model, tmp_path / "m", 0.4, Features(tmp_path, "train"), {})
     return model, tmp_path

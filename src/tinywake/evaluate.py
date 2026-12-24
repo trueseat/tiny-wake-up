@@ -57,13 +57,15 @@ def _clip_fires(job) -> bool:
 
 
 def _file_scores(path: Path) -> tuple[float, np.ndarray]:
-    audio, _ = sf.read(path, dtype="float32")
+    from .data import read_speech
+
+    audio = read_speech(path)
     _state["detector"].reset()
     return len(audio) / SAMPLE_RATE / 3600, np.array([s for _, s in _state["detector"].scores(audio)])
 
 
 def evaluate(model: Path, data: Path) -> dict:
-    from .data import load_clips, speech_files
+    from .data import LANGUAGES, load_clips, speech_files
 
     clips, labels, voices, texts = load_clips(data, "test")
     threshold = Detector(model).threshold
@@ -75,6 +77,7 @@ def evaluate(model: Path, data: Path) -> dict:
             report[name] = {
                 "missed": round(float(1 - fired[labels == 1].mean()), 4),
                 "fires_on_other_phrases": round(float(fired[labels == 0].mean()), 4),
+                "fires_on_names_starting_with_it": round(float(fired[labels == 2].mean()), 4),
                 "missed_by_voice": {
                     str(v): round(float(1 - fired[(labels == 1) & (voices == v)].mean()), 3)
                     for v in np.unique(voices)
@@ -84,10 +87,12 @@ def evaluate(model: Path, data: Path) -> dict:
                     for t in np.unique(texts[labels == 0]) if fired[texts == t].any()
                 },
             }
-        results = pool.map(_file_scores, speech_files(data, "test"), chunksize=16)
-    total = sum(h for h, _ in results)
-    count = sum(count_triggers(s, threshold) for _, s in results)
-    report["real speech"] = {
-        "hours": round(total, 2), "false_triggers": count, "per_hour": round(count / total, 2)
-    }
+        for language in LANGUAGES:
+            results = pool.map(_file_scores, speech_files(data, "test", language), chunksize=16)
+            total = sum(h for h, _ in results)
+            count = sum(count_triggers(s, threshold) for _, s in results)
+            report[f"real speech ({language})"] = {
+                "hours": round(total, 2), "false_triggers": count,
+                "per_hour": round(count / total, 2),
+            }
     return report

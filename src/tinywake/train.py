@@ -9,7 +9,7 @@ import torch
 from torch import nn
 
 from .config import HOP, SAMPLE_RATE, STRIDE_FRAMES, WINDOW_FRAMES
-from .data import SLACK_FRAMES, phrase_folder
+from .data import LANGUAGES, SLACK_FRAMES, phrase_folder
 from .detector import count_triggers
 from .model import WakeNet, parameter_count
 
@@ -21,8 +21,9 @@ class Features:
         folder = phrase_folder(data, "features")
         self.phrase = np.load(folder / f"{split}-phrase.npy")
         self.other = np.load(folder / f"{split}-other.npy")
-        self.talk = np.load(data / "features" / f"{split}-talk.npy")
-        self.hard = np.zeros(0, np.int64)  # starts of talk windows the network got wrong
+        self.talk = {k: np.load(data / "features" / f"{split}-talk-{k}.npy") for k in LANGUAGES}
+        # Starts of the talk windows that look most like the phrase to the network.
+        self.hard = {k: np.zeros(0, np.int64) for k in LANGUAGES}
 
     def batch(self, rng, phrase=192, other=256, talk=576):
         def crop(array, n):
@@ -30,14 +31,17 @@ class Features:
             starts = rng.integers(SLACK_FRAMES + 1, size=n)
             return array[rows[:, None], starts[:, None] + np.arange(WINDOW_FRAMES)]
 
-        starts = rng.integers(len(self.talk) - WINDOW_FRAMES, size=talk)
-        if len(self.hard):
-            half = talk // 2
-            starts[:half] = rng.choice(self.hard, half) + rng.integers(-4, 5, half)
-            starts = starts.clip(0, len(self.talk) - WINDOW_FRAMES)
+        def stream(language, n):
+            array, hard = self.talk[language], self.hard[language]
+            starts = rng.integers(len(array) - WINDOW_FRAMES, size=n)
+            if len(hard):
+                starts[: n // 2] = rng.choice(hard, n // 2) + rng.integers(-4, 5, n // 2)
+                starts = starts.clip(0, len(array) - WINDOW_FRAMES)
+            return array[starts[:, None] + np.arange(WINDOW_FRAMES)]
+
         x = np.concatenate([
             crop(self.phrase, phrase), crop(self.other, other),
-            self.talk[starts[:, None] + np.arange(WINDOW_FRAMES)],
+            *[stream(k, talk // len(LANGUAGES)) for k in LANGUAGES],
         ]).astype(np.float32)
         y = np.zeros(len(x), np.float32)
         y[:phrase] = 1
@@ -86,14 +90,17 @@ def hours(frames: int) -> float:
 def validate(model, val: Features) -> dict:
     """Lowest threshold that meets the false-trigger target, and what it catches."""
     phrase, other = clip_scores(model, val.phrase), clip_scores(model, val.other)
-    talk = window_scores(model, val.talk)
+    talk = {k: window_scores(model, v) for k, v in val.talk.items()}
+    total = sum(hours(len(v)) for v in val.talk.values())
     for threshold in np.arange(0.3, 0.991, 0.01):
-        false_per_hour = count_triggers(talk, threshold) / hours(len(val.talk))
+        false = {k: count_triggers(v, threshold) for k, v in talk.items()}
+        false_per_hour = sum(false.values()) / total
         if false_per_hour <= TARGET_FALSE_PER_HOUR:
             break
     return {
         "threshold": round(float(threshold), 2),
         "false_per_hour": round(false_per_hour, 2),
+        "false_triggers": false,
         "missed": round(float(np.mean([count_triggers(s, threshold) == 0 for s in phrase])), 4),
         "near_miss_fires": round(float(np.mean([count_triggers(s, threshold) > 0 for s in other])), 4),
     }
@@ -126,11 +133,12 @@ def train(data: Path, out: Path, width: int = 64, steps: int = 6000, seed: int =
                 best = (key, result)
                 best_state = {k: v.clone() for k, v in model.state_dict().items()}
             if step < steps:
-                # A different third each time: scoring all 100 hours is slow.
-                third = len(features.talk) // 3
-                offset = (step // (steps // 6) % 3) * third
-                scores = window_scores(model, features.talk[offset : offset + third])
-                features.hard = offset + np.argsort(scores)[-8_000:] * STRIDE_FRAMES
+                # A different third each time: scoring everything is slow.
+                for language, talk in features.talk.items():
+                    third = len(talk) // 3
+                    offset = (step // (steps // 6) % 3) * third
+                    scores = window_scores(model, talk[offset : offset + third])
+                    features.hard[language] = offset + np.argsort(scores)[-5_000:] * STRIDE_FRAMES
     model.load_state_dict(best_state)
     result = {"width": width, "parameters": parameter_count(model), "validation": best[1]}
     export(model, out, best[1]["threshold"], features, result)

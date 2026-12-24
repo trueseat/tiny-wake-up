@@ -8,7 +8,7 @@ Explore how small a usable wake-phrase detector can be. First milestone: a live
 microphone demo on a laptop. After that, shrink the model until accuracy breaks.
 
 ## Goals
-- One fixed phrase: "Hey Ada" (chosen by the owner), one constant in `config.py`.
+- One fixed phrase: Polish "Hej Ada" (AH-da), chosen by the owner. Polish and English around it.
 - Under about 50,000 parameters, about 50 KB as 8-bit.
 - Under 0.5 false triggers per hour of ordinary audio, under 5% of wake-ups missed.
 - Three commands: generate data, train, listen.
@@ -30,8 +30,8 @@ Several phrases, speaker recognition, microcontroller firmware, the Rust listene
   mean level itself, so loudness does not matter.
 - Scored every 80 ms; it fires when the mean of the last 3 scores passes a
   threshold, then stays quiet for 1.5 s.
-- Training data: Piper synthetic voices saying the phrase, near-misses and ordinary
-  sentences; LibriSpeech as real speech; RIRS_NOISES for noise and room echo.
+- Training data: Piper voices in several languages saying the phrase, near-misses and ordinary
+  sentences; LibriSpeech (English), FLEURS and MLS (Polish) as real speech; RIRS_NOISES for noise and room echo.
   Near-misses and ordinary sentences use the same voices as the phrase, so the
   model cannot learn "synthetic" as the cue.
 - The listener and the evaluation share the same feature and trigger code.

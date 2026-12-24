@@ -10,29 +10,36 @@ import numpy as np
 
 from .config import SAMPLE_RATE
 
-VOICES_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en"
+VOICES_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 
-# Voices heard in training. The last 104 libritts_r speakers are kept for validation.
-MAIN_VOICE = "en_US-libritts_r-medium"
-MAIN_SPEAKERS = 904
-VALIDATION_SPEAKERS = 104
-EXTRA_TRAIN_VOICES = [
-    "en_US-hfc_female-medium", "en_US-hfc_male-medium", "en_GB-aru-medium",
-    "en_GB-semaine-medium", "en_GB-northern_english_male-medium",
-    "en_GB-jenny_dioco-medium", "en_US-kusal-medium",
+# (voice, clips of the phrase per speaker). Voices from other languages add many
+# speakers who make the Polish sounds natively: German and Dutch have the "ch" in "Hej".
+TRAIN_VOICES = [
+    ("en_US-libritts_r-medium", 4), ("de_DE-mls-medium", 6), ("nl_NL-mls-medium", 10),
+    ("pl_PL-gosia-medium", 300), ("pl_PL-mc_speech-medium", 300),
+    ("cs_CZ-jirka-medium", 120), ("sk_SK-lili-medium", 120), ("sl_SI-artur-medium", 120),
+    ("ru_RU-irina-medium", 120), ("ru_RU-dmitri-medium", 120),
+    ("en_US-hfc_female-medium", 40), ("en_US-hfc_male-medium", 40), ("en_GB-aru-medium", 40),
+    ("en_GB-semaine-medium", 40), ("en_GB-northern_english_male-medium", 40),
+    ("en_GB-jenny_dioco-medium", 40), ("en_US-kusal-medium", 40),
 ]
+# The last speakers of these training voices are kept for validation.
+VALIDATION_SPEAKERS = {"en_US-libritts_r-medium": 104, "de_DE-mls-medium": 36}
 # Never used for training or for choosing the threshold.
 TEST_VOICES = [
-    "en_GB-vctk-medium", "en_US-l2arctic-medium", "en_US-lessac-medium",
-    "en_US-ryan-medium", "en_US-amy-medium", "en_GB-alba-medium", "en_GB-alan-medium",
+    ("pl_PL-darkman-medium", 80), ("cs_CZ-kasandra-medium", 30),
+    ("sr_RS-serbski_institut-medium", 20), ("en_GB-vctk-medium", 3), ("en_US-l2arctic-medium", 5),
+    ("en_US-lessac-medium", 15), ("en_US-ryan-medium", 15), ("en_US-amy-medium", 15),
+    ("en_GB-alba-medium", 15), ("en_GB-alan-medium", 15),
 ]
+SPELLERS = {"pl": "pl_PL-gosia-medium", "en": "en_US-libritts_r-medium"}
 
 
 @dataclass(frozen=True)
 class Line:
     voice: str
     speaker: int | None
-    text: str
+    sounds: str  # phonemes, from `sounds`
     speed: float  # above 1 is slower
     variation: float
 
@@ -45,7 +52,7 @@ def fetch_voice(folder: Path, name: str) -> Path:
         if not target.exists():
             folder.mkdir(parents=True, exist_ok=True)
             part = target.with_name(target.name + ".part")
-            url = f"{VOICES_URL}/{locale}/{speaker}/{quality}/{target.name}"
+            url = f"{VOICES_URL}/{locale[:2]}/{locale}/{speaker}/{quality}/{target.name}"
             urllib.request.urlretrieve(url, part)
             part.rename(target)
     return path
@@ -55,6 +62,17 @@ def speaker_count(voice_path: Path) -> int:
     import json
 
     return json.loads(Path(f"{voice_path}.json").read_text()).get("num_speakers", 1)
+
+
+def sounds(folder: Path, texts: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
+    """Phonemes for each (language, text)."""
+    from piper_tts import PiperVoice
+
+    spell = {k: PiperVoice.load(fetch_voice(folder, v)) for k, v in SPELLERS.items()}
+    return {
+        (lang, text): " ".join("".join(s) for s in spell[lang].phonemize(text))
+        for lang, text in texts
+    }
 
 
 def trim_silence(audio: np.ndarray, floor_db: float = -40) -> np.ndarray:
@@ -93,7 +111,7 @@ def _speak(line: Line) -> np.ndarray:
         speaker_id=line.speaker, length_scale=line.speed,
         noise_scale=line.variation, noise_w_scale=line.variation,
     )
-    chunks = list(_voices[line.voice].synthesize(line.text, config))
+    chunks = list(_voices[line.voice].synthesize(f"[[ {line.sounds} ]]", config))
     audio = np.concatenate([c.audio_float_array for c in chunks])
     if chunks[0].sample_rate != SAMPLE_RATE:
         audio = resample_poly(audio, SAMPLE_RATE, chunks[0].sample_rate)
