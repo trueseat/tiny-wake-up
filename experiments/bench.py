@@ -48,7 +48,7 @@ def main_data():
 def trials(v,y,lens):
     """speaker ids are not saved: single voices are one speaker each"""
     r=np.random.default_rng(0); out=[]
-    for name in("pl_PL-darkman-medium","cs_CZ-kasandra-medium","en_US-lessac-medium","en_US-ryan-medium","en_US-amy-medium","en_GB-alba-medium","en_GB-alan-medium"):
+    for name in("pl_PL-darkman-medium","ru_RU-denis-medium","de_DE-kerstin-medium","nl_NL-pim-medium","en_GB-alba-medium","en_US-sam-medium","en_US-reza_ibrahim-medium"):
         ok=np.flatnonzero((v==name)&(y==1)&(lens<24000)); 
         for _ in range(2 if name[:2]!="pl" else 4):
             q=r.permutation(ok); en,same=q[:3],q[3:]

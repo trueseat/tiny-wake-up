@@ -28,7 +28,7 @@ def main():
         at=[i for i,c in enumerate(s) if c in V or c in C]; i=int(r.choice(at)); pool=V if s[i] in V else C
         return s[:i]+str(r.choice([c for c in pool if c!=s[i]]))+s[i+1:]
     pool=[(v,s) for v,_ in tts.TRAIN_VOICES for s in [tts.speaker_count(D/"voices"/f"{v}.onnx")]]
-    big=["en_US-libritts_r-medium","de_DE-mls-medium","nl_NL-mls-medium"]
+    big=["en_US-libritts-high","de_DE-mls-medium","nl_NL-mls-medium"]
     def voice():
         u=r.random()
         if u<.2: v=str(r.choice(["pl_PL-gosia-medium","pl_PL-mc_speech-medium"]))

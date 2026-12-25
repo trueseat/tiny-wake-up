@@ -13,26 +13,28 @@ from .config import SAMPLE_RATE
 VOICES_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
 
 # (voice, clips of the phrase per speaker). Voices from other languages add many
-# speakers who make the Polish sounds natively: German and Dutch have the "ch" in "Hej".
+# speakers; they are given the sounds of the phrase, not its spelling.
+# Every voice here, and the model it was built from, has a stated licence that allows
+# commercial use. experiments/voice_licences.py checks that against the model cards.
 TRAIN_VOICES = [
-    ("en_US-libritts_r-medium", 4), ("de_DE-mls-medium", 6), ("nl_NL-mls-medium", 10),
+    ("en_US-libritts-high", 4), ("de_DE-mls-medium", 6), ("nl_NL-mls-medium", 10),
     ("pl_PL-gosia-medium", 300), ("pl_PL-mc_speech-medium", 300),
-    ("cs_CZ-jirka-medium", 120), ("sk_SK-lili-medium", 120), ("sl_SI-artur-medium", 120),
-    ("ru_RU-irina-medium", 120), ("ru_RU-dmitri-medium", 120),
-    ("en_US-hfc_female-medium", 40), ("en_US-hfc_male-medium", 40), ("en_GB-aru-medium", 40),
-    ("en_GB-semaine-medium", 40), ("en_GB-northern_english_male-medium", 40),
-    ("en_GB-jenny_dioco-medium", 40), ("en_US-kusal-medium", 40),
+    ("cs_CZ-jirka-medium", 120), ("sk_SK-lili-medium", 120), ("de_DE-thorsten-medium", 120),
+    ("ru_RU-dmitri-medium", 120), ("ru_RU-natasha-medium", 120),
+    ("en_US-joe-medium", 40), ("en_US-kathleen-medium", 40), ("en_US-mike-medium", 40),
+    ("fr_FR-gilles-medium", 40), ("hu_HU-berta-medium", 40), ("nl_BE-nathalie-medium", 40),
+    ("en_GB-aru-medium", 40),
 ]
 # The last speakers of these training voices are kept for validation.
-VALIDATION_SPEAKERS = {"en_US-libritts_r-medium": 104, "de_DE-mls-medium": 36}
+VALIDATION_SPEAKERS = {"en_US-libritts-high": 104, "de_DE-mls-medium": 36}
 # Never used for training or for choosing the threshold.
 TEST_VOICES = [
-    ("pl_PL-darkman-medium", 80), ("cs_CZ-kasandra-medium", 30),
-    ("sr_RS-serbski_institut-medium", 20), ("en_GB-vctk-medium", 3), ("en_US-l2arctic-medium", 5),
-    ("en_US-lessac-medium", 15), ("en_US-ryan-medium", 15), ("en_US-amy-medium", 15),
-    ("en_GB-alba-medium", 15), ("en_GB-alan-medium", 15),
+    ("pl_PL-darkman-medium", 80), ("ru_RU-denis-medium", 30), ("de_DE-kerstin-medium", 30),
+    ("nl_NL-pim-medium", 30), ("en_GB-vctk-medium", 3), ("en_GB-alba-medium", 20),
+    ("en_US-sam-medium", 20), ("en_US-reza_ibrahim-medium", 20),
 ]
-SPELLERS = {"pl": "pl_PL-gosia-medium", "en": "en_US-libritts_r-medium"}
+# These only spell: their phoneme settings are used, not their sound.
+SPELLERS = {"pl": "pl_PL-gosia-medium", "en": "en_US-libritts-high"}
 
 
 @dataclass(frozen=True)
