@@ -1,6 +1,6 @@
 [project]
 name = "tinywake"
-version = "0.2.0"
+version = "0.2.1"
 description = "A tiny wake-phrase detector"
 license = "Apache-2.0"
 requires-python = ">=3.11"

@@ -1,3 +1,21 @@
+# Version 0.2.1: room noise in the takes
+
+A user reported that "okay Google" and "hey Google" woke it. `room_noise.py` found why: takes were
+cut 30 dB below their loudest moment, so in a noisy room 1 to 2 s of noise stayed around a 0.6 s
+phrase and became part of the pattern. Same voice for takes and tests, 34 synthetic voices (mostly
+validation speakers), 5 takes of "Hej Ada", 16 other phrases and 4 similar ones ("Hej Kasia").
+
+| Noise below the voice | Heard, old | Heard, new | Google, Siri, Alexa fire, old | new | Similar fire, old | new |
+|---|---|---|---|---|---|---|
+| 35 dB | 97.8% | 97.8% | 0.7% | 0.7% | 29.8% | 34.2% |
+| 25 dB | 97.1% | 98.5% | 37.5% | 0.7% | 61.0% | 26.8% |
+| 20 dB | 97.8% | 96.3% | 90.8% | 0.7% | 92.6% | 22.8% |
+| 15 dB | 100% | 92.6% | 100% | 0.4% | 100% | 21.7% |
+| 10 dB | 100% | 87.5% | 100% | 2.2% | 100% | 25.4% |
+
+The held-back test was run again only to see that nothing broke: real 7.1% missed clean, 9.8% noisy,
+0.45 false triggers per hour; Ada 4.0%, 15.2%, 0.33. The next section has the 0.2.0 numbers.
+
 # Version 0.2: only voices that allow commercial use
 
 Same network and training as 0.1, other synthetic voices (`voice_licences.py` checks them,

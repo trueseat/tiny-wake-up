@@ -46,7 +46,7 @@ base64 < ~/tinywake.keystore | tr -d '\n' | gh secret set TINYWAKE_KEYSTORE_BASE
 gh secret set TINYWAKE_KEYSTORE_PASSWORD
 ```
 
-Then push a tag that matches the version in `rust/Cargo.toml`, such as `v0.2.0`. GitHub runs the
+Then push a tag that matches the version in `rust/Cargo.toml`, such as `v0.2.1`. GitHub runs the
 tests, builds and signs the app, and drafts a release for you to check and publish. To try the
 build without a release, start the "Release" workflow by hand.
 
@@ -150,7 +150,7 @@ flowchart LR
 the network and 26 plain features that describe the shape of the sound. The network's part
 stays similar when the same speech sound comes with noise or echo.
 
-**Your takes become a pattern.** The takes, and noisy copies made automatically, are lined
+**Your takes become a pattern.** The sound of the room before and after the phrase is cut off. The takes, and noisy copies made automatically, are lined
 up in time and averaged. The pattern for a one-second phrase is about 25 rows of 46 numbers.
 
 **The threshold is set for your phrase.** The pattern is compared with 30 minutes of ordinary
@@ -207,20 +207,22 @@ The final test: 3 takes, 6 hours of Polish and English speech, new speakers.
 
 | | Real voices (100 people, two joined English words) | "Hej Ada" (16 synthetic voices) |
 |---|---|---|
-| Missed, clean | 7.6% | 4.2% |
-| Missed, with echo and noise | 8.8% | 15.6% |
-| Missed when another person says it | 69.6% | 74.5% |
+| Missed, clean | 7.1% | 4.0% |
+| Missed, with echo and noise | 9.8% | 15.2% |
+| Missed when another person says it | 69.5% | 72.7% |
 | Fires on the two words swapped | 8.0% | not tested |
-| False triggers per hour, average | 0.46 | 0.30 |
-| False triggers per hour, worst phrase | 3.0 | 0.8 |
+| False triggers per hour, average | 0.45 | 0.33 |
+| False triggers per hour, worst phrase | 2.7 | 0.7 |
 
 Version 0.1 used some training voices that do not allow commercial use. On the same test it
-missed fewer clean takes of real voices (3.8%) and about as many in noise (9.8%), with 0.38 false
+missed fewer clean takes of real voices (3.8%) and as many in noise (9.8%), with 0.38 false
 triggers per hour. On the data used to choose the network, the two versions scored the same.
 
 ## Limits
 
 - It learns your voice, not only the phrase. Each person needs their own takes.
+- Phrases that start and sound alike set it off too: in a test with synthetic voices, "Hej Kasia", "Hej
+  Adam", "Hej Ola" and "Hej mamo" together woke "Hej Ada" about one time in four.
 - That is not security: some other voices do set it off.
 - About 0.5 false triggers per hour of continuous speech is not yet good enough for an always-on
   device in a room with a TV.

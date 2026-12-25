@@ -133,11 +133,31 @@ class Phrase:
 
 
 def trim(audio: np.ndarray) -> np.ndarray:
-    """Cuts both ends that are more than 30 dB below the loudest 10 ms."""
+    """Keeps the phrase: from the first to the last stretch that stands out from the room's noise.
+
+    Clicks and faint sounds before or after are left out. Room noise left around a take would be learned
+    as part of the phrase, and then nearly any sound would wake it.
+    """
     n = len(audio) // STEP
-    level = np.sqrt((audio[: n * STEP].reshape(n, STEP) ** 2).mean(1))
-    loud = np.flatnonzero(level > max(level.max(initial=0) * 10**-1.5, 1e-5))
-    return audio[loud[0] * STEP : (loud[-1] + 1) * STEP] if len(loud) else audio[:0]
+    if n == 0:
+        return audio[:0]
+    power = (audio[: n * STEP].reshape(n, STEP).astype("f8") ** 2).mean(1)
+    padded = np.pad(power, 2)
+    level = np.sqrt(sum(padded[k : k + n] for k in range(5)) / 5)
+    top = level.max()
+    # A microphone may start with pure zeros; they say nothing about the room.
+    some = np.sort(level[power > 1e-10])
+    noise = some[: max(len(some) // 10, 1)].mean() if len(some) else 0
+    if (some < noise * 2).sum() < 40:
+        noise = 0  # less than 0.4 s of it: a tightly cut take, and this is quiet speech
+    floor = max(top * 10**-1.5, min(noise * 2, top / 4), 1e-5)
+    loud = np.flatnonzero(level > floor)
+    if len(loud) == 0:
+        return audio[:0]
+    parts = np.split(loud, np.flatnonzero(np.diff(loud) > 30) + 1)
+    sums = [power[part].sum() for part in parts]
+    words = [p for p, s in zip(parts, sums) if s == max(sums) or (len(p) >= 10 and s > max(sums) / 10)]
+    return audio[words[0][0] * STEP : (words[-1][-1] + 1) * STEP]
 
 
 def _rms(x):

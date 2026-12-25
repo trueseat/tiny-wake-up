@@ -34,14 +34,41 @@ fn rms(x: &[f32]) -> f32 {
     (dot(x, x) / x.len().max(1) as f32 + 1e-12).sqrt()
 }
 
-/// Cuts both ends that are more than 30 dB below the loudest 10 ms.
+/// Keeps the phrase: from the first to the last stretch that stands out from the room's noise.
+///
+/// Clicks and faint sounds before or after are left out. Room noise left around a take would be learned
+/// as part of the phrase, and then nearly any sound would wake it.
 pub fn trim(audio: &[f32]) -> &[f32] {
-    let level: Vec<f32> = audio.chunks_exact(STEP).map(|c| (dot(c, c) / STEP as f32).sqrt()).collect();
-    let floor = (level.iter().copied().fold(0.0, f32::max) * 10f32.powf(-1.5)).max(1e-5);
-    let first = level.iter().position(|&l| l > floor);
-    let last = level.iter().rposition(|&l| l > floor);
-    match (first, last) {
-        (Some(a), Some(b)) => &audio[a * STEP..(b + 1) * STEP],
+    let square = |x: &f32| f64::from(*x).powi(2);
+    let power: Vec<f64> = audio.chunks_exact(STEP).map(|c| c.iter().map(square).sum::<f64>() / STEP as f64).collect();
+    let level: Vec<f64> = (0..power.len())
+        .map(|i| (power[i.saturating_sub(2)..(i + 3).min(power.len())].iter().sum::<f64>() / 5.0).sqrt())
+        .collect();
+    let top = level.iter().copied().fold(0.0, f64::max);
+    // A microphone may start with pure zeros; they say nothing about the room.
+    let mut some: Vec<f64> = level.iter().zip(&power).filter(|(_, p)| **p > 1e-10).map(|(l, _)| *l).collect();
+    some.sort_by(f64::total_cmp);
+    let tenth = &some[..(some.len() / 10).max(1).min(some.len())];
+    let mut noise = tenth.iter().sum::<f64>() / tenth.len().max(1) as f64;
+    if some.iter().filter(|l| **l < noise * 2.0).count() < 40 {
+        noise = 0.0; // less than 0.4 s of it: a tightly cut take, and this is quiet speech
+    }
+    let floor = (top * 10f64.powf(-1.5)).max((noise * 2.0).min(top / 4.0)).max(1e-5);
+
+    let mut parts: Vec<(Vec<usize>, f64)> = Vec::new(); // steps of each stretch, its energy
+    for i in (0..level.len()).filter(|&i| level[i] > floor) {
+        match parts.last_mut() {
+            Some((steps, sum)) if i - steps[steps.len() - 1] <= 30 => {
+                steps.push(i);
+                *sum += power[i];
+            }
+            _ => parts.push((vec![i], power[i])),
+        }
+    }
+    let most = parts.iter().map(|p| p.1).fold(0.0, f64::max);
+    parts.retain(|(steps, sum)| *sum == most || (steps.len() >= 10 && *sum > most / 10.0));
+    match (parts.first(), parts.last()) {
+        (Some((a, _)), Some((b, _))) => &audio[a[0] * STEP..(b[b.len() - 1] + 1) * STEP],
         _ => &[],
     }
 }

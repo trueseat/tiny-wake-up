@@ -46,6 +46,19 @@ fn one_unit_vector_every_four_frames() {
 }
 
 #[test]
+fn room_noise_is_not_part_of_the_phrase() {
+    for noise in [0.004, 0.01, 0.03] {
+        let mut r = Numbers(4);
+        let mut audio = take(10, 1.0);
+        audio.iter_mut().for_each(|x| *x += noise * (r.next() - 0.5));
+        assert!(trim(&audio).len().abs_diff(14_400) < 1600, "{noise}: {}", trim(&audio).len());
+        audio[..5000].fill(0.0); // some microphones start with pure zeros
+        assert!(trim(&audio).len().abs_diff(14_400) < 1600, "{noise}: {}", trim(&audio).len());
+    }
+    assert!(trim(&[]).is_empty() && trim(&[0.0; 16_000]).is_empty());
+}
+
+#[test]
 fn compact_forms_change_nothing() {
     let phrase = phrase();
     let again = Phrase::from_bytes(&phrase.to_bytes());

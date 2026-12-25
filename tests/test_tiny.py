@@ -51,6 +51,40 @@ def test_trim_keeps_the_phrase():
     assert abs(len(trim(take(0))) - len(PHRASE)) < 800
 
 
+@pytest.mark.parametrize("noise", [0.001, 0.003, 0.01])  # the phrase is at 0.07
+def test_trim_removes_the_noise_of_the_room(noise):
+    room = np.random.default_rng(4).normal(0, noise, 2 * RATE).astype(np.float32)
+    assert abs(len(trim(take(0) + room)) - len(PHRASE)) < 1600
+    room[:5000] = 0  # some microphones start with pure zeros
+    quiet_start = take(0) * (np.arange(2 * RATE) >= 5000) + room
+    assert abs(len(trim(quiet_start)) - len(PHRASE)) < 1600
+
+
+def test_trim_leaves_a_tightly_cut_take_alone():
+    fading = PHRASE * np.geomspace(0.05, 1, len(PHRASE)).astype(np.float32)
+    assert len(trim(fading)) > 0.95 * len(PHRASE)
+
+
+def test_trim_drops_a_click_and_keeps_a_pause():
+    audio = take(0)
+    audio[1000:1100] += 0.1
+    assert abs(len(trim(audio)) - len(PHRASE)) < 1600
+    room = np.random.default_rng(8).normal(0, 0.003, 3 * RATE).astype(np.float32)
+    room[8000:15200] += PHRASE[:7200]
+    room[23200:30400] += PHRASE[7200:]  # half a second between the words
+    assert abs(len(trim(room)) - 22400) < 1600
+
+
+def test_takes_from_a_noisy_room_do_not_make_noise_a_wake_word():
+    room = np.random.default_rng(5).normal(0, 0.008, (4, 2 * RATE)).astype(np.float32)
+    phrase = enroll([take(i) + room[i] for i in range(3)])
+    noise = np.random.default_rng(6).normal(0, 0.008, 6 * RATE).astype(np.float32)
+    assert Listener(phrase)(noise) == []
+    noise[RATE : 5 * RATE] += babble(5, 4)
+    assert Listener(phrase)(noise) == []
+    assert len(Listener(phrase)(take(9) + room[3])) == 1
+
+
 def test_hears_the_phrase_and_not_other_sound(phrase):
     audio = np.concatenate([babble(5, 4), take(7, 0.8), babble(6, 4)])
     times = Listener(phrase)(audio)

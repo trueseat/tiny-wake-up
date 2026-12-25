@@ -1,4 +1,4 @@
-# Push a tag such as v0.2.0: tests, builds and signs the Android app, and drafts a release.
+# Push a tag such as v0.2.1: tests, builds and signs the Android app, and drafts a release.
 # Started by hand it does the same without the release, to check the key and the build.
 # Needs the secrets TINYWAKE_KEYSTORE_BASE64 and TINYWAKE_KEYSTORE_PASSWORD (see README).
 name: Release
