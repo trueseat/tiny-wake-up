@@ -4,6 +4,20 @@ description = "Recognises a phrase from a few recorded takes"
 version.workspace = true
 edition.workspace = true
 
+[features]
+default = ["enroll"]
+# Teaching a phrase needs the standard library. Listening for it does not.
+enroll = ["dep:realfft", "dep:zip"]
+
 [dependencies]
-realfft = "3.5"
-zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+libm = "0.2"
+realfft = { version = "3.5", optional = true }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+
+[[example]]
+name = "compare"
+required-features = ["enroll"]
+
+[[test]]
+name = "phrase"
+required-features = ["enroll"]

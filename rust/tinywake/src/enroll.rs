@@ -2,20 +2,12 @@ use std::f32::consts::TAU;
 
 use realfft::RealFftPlanner;
 
-use crate::weights::{BANK, MODEL};
-use crate::{DIM, HOP, QUIET, RATE, SEE, STEP, Vector, distances, dot, embed, mel, unit};
+use crate::weights::{BANK, MARGIN};
+use crate::{DIM, HOP, Phrase, QUIET, RATE, SEE, STEP, Vector, distances, dot, unit, vectors};
 
 const LEAD: usize = 150; // frames of quiet put before a take
 const MIN_FRAMES: usize = 30;
 const AROUND: usize = 5; // frames kept on both sides of a trimmed take
-
-#[derive(Clone, Debug)]
-pub struct Phrase {
-    pub template: Vec<Vector>,
-    /// Below this distance it fires. Add 0.02 to fire more often, take 0.02 off for less.
-    pub threshold: f32,
-    pub seconds: f32,
-}
 
 /// Small repeatable random numbers (splitmix64).
 struct Random(u64);
@@ -218,9 +210,9 @@ pub fn enroll<T: AsRef<[f32]>>(takes: &[T]) -> Result<Phrase, String> {
         versions.extend([20.0, 10.0].map(|snr| noisy(&padded, level, snr, &mut r)));
         let start = (LEAD + 13 - SEE).div_ceil(HOP);
         let end = (LEAD + n + 5 - SEE) / HOP + 1;
-        groups.push(versions.iter().map(|v| embed(&mel(v))[start..end].to_vec()).collect());
+        groups.push(versions.iter().map(|v| vectors(v)[start..end].to_vec()).collect());
     }
     let template = merge(&groups);
-    let threshold = closest_speech(&template) - MODEL.margin;
+    let threshold = closest_speech(&template) - *MARGIN;
     Ok(Phrase { template, threshold, seconds })
 }

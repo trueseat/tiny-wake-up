@@ -1,0 +1,33 @@
+[package]
+name = "tinywake-esp"
+description = "Listens for a wake phrase on an ESP32"
+version = "0.1.0"
+edition = "2024"
+
+# On its own, because it is built for another processor.
+[workspace]
+
+[features]
+esp32 = ["esp-alloc/esp32", "esp-hal/esp32", "esp-backtrace/esp32", "esp-println/esp32", "esp-bootloader-esp-idf/esp32"]
+esp32s3 = ["esp-alloc/esp32s3", "esp-hal/esp32s3", "esp-backtrace/esp32s3", "esp-println/esp32s3", "esp-bootloader-esp-idf/esp32s3"]
+esp32c3 = ["esp-alloc/esp32c3", "esp-hal/esp32c3", "esp-backtrace/esp32c3", "esp-println/esp32c3", "esp-bootloader-esp-idf/esp32c3"]
+esp32c6 = ["esp-alloc/esp32c6", "esp-hal/esp32c6", "esp-backtrace/esp32c6", "esp-println/esp32c6", "esp-bootloader-esp-idf/esp32c6"]
+
+[dependencies]
+tinywake = { path = "../tinywake", default-features = false }
+esp-alloc = "0.11"
+esp-backtrace = { version = "0.20", features = ["panic-handler", "println"] }
+esp-bootloader-esp-idf = "0.6"
+esp-hal = { version = "1.2", features = ["unstable"] }
+esp-println = "0.18"
+
+[build-dependencies]
+hound = "3.5"
+tinywake = { path = "../tinywake" }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+lto = "fat"
+opt-level = 3
+codegen-units = 1
+debug = false

@@ -1,4 +1,4 @@
-use tinywake::{HOP, Listener, Phrase, RATE, SEE, distances, embed, enroll, mel, trim};
+use tinywake::{HOP, Listener, MODEL, Model, Phrase, RATE, SEE, STEP, distances, enroll, trim, vectors};
 
 /// Repeatable numbers in 0..1.
 struct Numbers(u32);
@@ -38,12 +38,23 @@ fn phrase() -> Phrase {
 
 #[test]
 fn one_unit_vector_every_four_frames() {
-    let x = mel(&babble(3, 2.0));
-    assert_eq!(x.len(), (2 * RATE - 512) / 160 + 1);
-    let v = embed(&x);
-    assert_eq!(v.len(), (x.len() - SEE) / HOP + 1);
+    let v = vectors(&babble(3, 2.0));
+    let frames = (2 * RATE - 512) / STEP + 1;
+    assert_eq!(v.len(), (frames - SEE) / HOP + 1);
     assert!(v.iter().all(|v| (v.iter().map(|x| x * x).sum::<f32>() - 1.0).abs() < 1e-3));
-    assert!(embed(&x[..SEE - 1]).is_empty());
+    assert!(vectors(&babble(3, 0.4)).is_empty());
+}
+
+#[test]
+fn compact_forms_change_nothing() {
+    let phrase = phrase();
+    let again = Phrase::from_bytes(&phrase.to_bytes());
+    assert_eq!((again.template, again.threshold), (phrase.template.clone(), phrase.threshold));
+    let raw = MODEL.to_bytes();
+    assert!(raw.len() < 3000, "{}", raw.len());
+    let model = Box::leak(Box::new(Model::from_bytes(&raw)));
+    let sound = take(5, 1.0);
+    assert_eq!(Listener::with(model, phrase.clone()).distances(&sound), Listener::new(phrase).distances(&sound));
 }
 
 #[test]
@@ -63,7 +74,7 @@ fn hears_the_phrase_and_not_other_sound() {
 fn chunk_size_does_not_matter() {
     let audio = [babble(5, 1.0), take(7, 1.0), babble(6, 1.0)].concat();
     let phrase = phrase();
-    let whole = distances(&phrase.template, &embed(&mel(&audio)));
+    let whole = distances(&phrase.template, &vectors(&audio));
     let mut live = Listener::new(phrase);
     let parts: Vec<_> = audio.chunks(777).flat_map(|c| live.distances(c)).collect();
     assert_eq!(whole.len(), parts.len());

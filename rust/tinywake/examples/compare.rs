@@ -14,7 +14,7 @@ fn write(p: &Path, x: impl Iterator<Item = f32>) {
 fn main() {
     let dir = env::args().nth(1).expect("a directory");
     let dir = Path::new(&dir);
-    let speech = tinywake::embed(&tinywake::mel(&read(&dir.join("speech.f32"))));
+    let speech = tinywake::vectors(&read(&dir.join("speech.f32")));
     write(&dir.join("speech.out"), speech.into_iter().flatten());
     for n in 0.. {
         let file = dir.join(format!("{n}.f32"));
