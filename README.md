@@ -28,7 +28,16 @@ rustup target add aarch64-linux-android
 rust/app/build.sh                  # makes rust/target/apk/aarch64/tinywake.apk
 ```
 
-The signing key in the repository is for test builds only.
+This signs with a test key that is public, so it is for trying out only. For a release, make
+your own key once, outside the repository, and keep a backup. Updates need the same key.
+
+```
+keytool -genkeypair -keystore ~/tinywake.keystore -alias tinywake -keyalg RSA -keysize 4096 \
+    -validity 10000 -dname "CN=tinywake"
+export TINYWAKE_KEYSTORE=~/tinywake.keystore
+read -rs TINYWAKE_KEYSTORE_PASSWORD && export TINYWAKE_KEYSTORE_PASSWORD
+rust/app/build.sh
+```
 
 ## ESP32
 

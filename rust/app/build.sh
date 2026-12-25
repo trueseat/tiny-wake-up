@@ -2,7 +2,15 @@
 # Builds the app: rust/app/build.sh [aarch64|x86_64]
 # Needs ANDROID_HOME with an NDK, build-tools 35.0.0 and platforms;android-35, a JDK for the
 # signing tool, and: rustup target add aarch64-linux-android
+# Signs with your own key if these are set, otherwise with the public test key:
+#   TINYWAKE_KEYSTORE           path of the key file
+#   TINYWAKE_KEYSTORE_PASSWORD  its password
 set -eu
+if [ -n "${TINYWAKE_KEYSTORE:-}" ]; then
+    : "${TINYWAKE_KEYSTORE_PASSWORD:?set it too}"
+    keystore=$(realpath "$TINYWAKE_KEYSTORE")
+    [ -f "$keystore" ] || { echo "no key file at $keystore"; exit 1; }
+fi
 cd "$(dirname "$0")"
 cpu=${1:-aarch64}
 case $cpu in aarch64) abi=arm64-v8a ;; x86_64) abi=x86_64 ;; *) echo "unknown processor $cpu"; exit 1 ;; esac
@@ -28,6 +36,10 @@ with zipfile.ZipFile("raw.apk", "a") as apk:
 P
 )
 "$tools/zipalign" -P 16 -f 4 "$out/raw.apk" "$out/tinywake.apk"
-# A key for test builds only, kept here so that a newer build installs over an older one.
-"$tools/apksigner" sign --ks android/test.keystore --ks-pass pass:android "$out/tinywake.apk"
+if [ -n "${TINYWAKE_KEYSTORE:-}" ]; then
+    "$tools/apksigner" sign --ks "$keystore" --ks-pass env:TINYWAKE_KEYSTORE_PASSWORD "$out/tinywake.apk"
+else
+    echo "signed with the public test key; set TINYWAKE_KEYSTORE for a release"
+    "$tools/apksigner" sign --ks android/test.keystore --ks-pass pass:android "$out/tinywake.apk"
+fi
 ls -l "$out/tinywake.apk"
