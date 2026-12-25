@@ -3,6 +3,7 @@ name = "tinywake-app"
 description = "Android app for trying the recogniser"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [lib]
 crate-type = ["cdylib"]

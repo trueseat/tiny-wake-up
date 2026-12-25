@@ -3,6 +3,7 @@ name = "tinywake-esp"
 description = "Listens for a wake phrase on an ESP32"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 
 # On its own, because it is built for another processor.
 [workspace]

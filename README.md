@@ -212,3 +212,8 @@ The final test: 3 takes, 6 hours of Polish and English speech, new speakers.
 
 The speech bank was computed from LibriSpeech, FLEURS and Multilingual LibriSpeech. The real
 voices in the tests are from Google's Speech Commands.
+
+## Licence
+
+[Apache-2.0](LICENSE). Some of the synthetic voices used to train the network are licensed for
+non-commercial use only. If you plan commercial use, read [`NOTICE`](NOTICE) first.

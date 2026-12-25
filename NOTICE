@@ -1,0 +1,24 @@
+tiny-wake-up
+Copyright 2026 trueseat (https://github.com/trueseat) and contributors
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+The files src/tinywake/tiny.npz (the network) and src/tinywake/bank.npz (ordinary speech
+as numbers) were computed from the material below. None of it is included as sound.
+
+- Google's speech_embedding model, Apache License 2.0. The network was first trained to
+  imitate it.
+- LibriSpeech, Multilingual LibriSpeech and FLEURS, CC BY 4.0.
+- Room Impulse Response and Noise Database (OpenSLR 28), Apache License 2.0.
+- Synthetic speech from these Piper voices, by the licence in each voice's model card:
+    CC0          gosia, mc_speech, jirka, lili, dmitri
+    CC BY 4.0    libritts_r, mls (German and Dutch), artur, aru
+    CC BY-SA 4.0 northern_english_male
+    CC BY-NC-SA 4.0, not for commercial use
+                 semaine, hfc_female, hfc_male
+    Not stated in the card
+                 jenny_dioco, kusal, irina
+
+Whether the terms of training voices extend to a network trained on their speech is not
+settled. For commercial use, take legal advice or train again without the voices in the
+last two groups (TRAIN_VOICES in src/tinywake/tts.py).
