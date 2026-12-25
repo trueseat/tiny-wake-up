@@ -21,6 +21,7 @@ MFCC = 0.2  # share of plain cepstra in the comparison
 LEAD = 150  # frames of quiet put before a take
 QUIET = 1.5  # seconds without a second trigger
 MIN_FRAMES = 30
+AROUND = 5  # frames kept on both sides of a trimmed take
 HERE = Path(__file__).parent
 
 
@@ -147,17 +148,21 @@ def _noisy(audio, level, snr, rng):
     """The same take in an invented room with invented noise."""
     n = len(audio)
     t = np.arange(RATE // 2) / RATE
-    room = rng.normal(size=len(t)) * np.exp(-6.9 * t / rng.uniform(0.25, 0.7))
-    room *= rng.uniform(0.4, 1.0) / np.sqrt((room**2).sum())
+    room = rng.normal(size=len(t)) * np.exp(-6.9 * t / rng.uniform(0.15, 0.6))
+    room *= rng.uniform(0.1, 0.6) / np.sqrt((room**2).sum())
     room[0] = 1
     size = 2 ** int(np.ceil(np.log2(n + len(t))))
     wet = np.fft.irfft(np.fft.rfft(audio, size) * np.fft.rfft(room, size), size)[:n]
     wet *= _rms(audio) / _rms(wet)
     f = np.maximum(np.fft.rfftfreq(n, 1 / RATE), 50)
-    noise = np.fft.irfft(np.fft.rfft(rng.normal(size=n)) * f ** -rng.uniform(0.3, 1.0), n)
+    noise = np.fft.irfft(np.fft.rfft(rng.normal(size=n)) * f ** -rng.uniform(0.5, 1.5), n)
+    swell = np.exp(rng.normal(0, 0.8, n // 1600 + 2))  # real noise comes and goes
+    noise *= np.interp(np.arange(n) / 1600, np.arange(len(swell)), swell)
     noise *= level / _rms(noise) * 10 ** (-snr / 20)
+    sound = wet + noise
+    sound[1:] += rng.uniform(-0.4, 0.4) * sound[:-1]  # microphones differ in tone
     gain = 10 ** (rng.uniform(-40, -14) / 20) / max(level, 1e-4)
-    return np.clip((wet + noise) * gain + rng.normal(0, 3e-4, n), -1, 1).astype("f4")
+    return np.clip(sound * gain + rng.normal(0, 3e-4, n), -1, 1).astype("f4")
 
 
 def _align(r, q):
@@ -213,13 +218,14 @@ def make_template(takes, seed=0) -> tuple[np.ndarray, float]:
         if n < MIN_FRAMES:
             raise ValueError(f"take is too short: {n / 100:.2f} s of sound, needs {MIN_FRAMES / 100} s")
         level = _rms(a)
-        a = np.pad(a, (LEAD * STEP, 50 * STEP))
+        n += 2 * AROUND
+        a = np.pad(a, ((LEAD + AROUND) * STEP, (50 + AROUND) * STEP))
         quiet = (a + rng.normal(0, 1e-4, len(a))).astype("f4")
         start = -(-(LEAD + 13 - SEE) // HOP)
         end = (LEAD + n + 5 - SEE) // HOP + 1
-        versions = [quiet, *(_noisy(a, level, snr, rng) for snr in (15, 5))]
+        versions = [quiet, *(_noisy(a, level, snr, rng) for snr in (20, 10))]
         groups.append([embed(mel(v))[start:end] for v in versions])
-        lengths.append(n / 100)
+        lengths.append(n / 100 - 2 * AROUND / 100)
     return _merge(groups), float(np.mean(lengths))
 
 
