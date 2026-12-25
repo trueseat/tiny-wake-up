@@ -51,3 +51,18 @@ Copies had 8 minutes of training on one CPU core each; "longer" is 40 minutes on
 Longer training helped with noise and other speakers, but not with telling similar
 phrases apart: with one real take enrolled (`one_take.py`), similar phrases fired 14%
 of the time before and 23% after for width 64.
+
+# Do more takes help?
+
+`more_takes.py`: 54 people saying two joined short English words, same test recordings for
+every count, threshold chosen by `enroll`.
+
+| Takes | Missed, clean | Missed, echo and noise | False triggers per hour |
+|---|---|---|---|
+| 1 | 23.8% | 28.6% | 0.52 |
+| 2 | 14.8% | 18.7% | 0.56 |
+| 3 | 14.4% | 18.9% | 0.59 |
+| 5 | 12.5% | 11.7% | 0.56 |
+
+Against 3 takes, 5 takes miss 7.3 points less in noise (standard error 3.0) and 1.9 less in
+clean sound (1.8, so within chance).
