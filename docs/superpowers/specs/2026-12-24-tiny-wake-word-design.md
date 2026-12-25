@@ -1,5 +1,7 @@
 # Tiny wake word: design
 
+> Superseded: the project now recognises any phrase from a few takes. See the root README.
+
 Approved in conversation on 2026-12-24. Items marked *(call)* were not discussed
 with the owner; they are the builder's choices and easy to change.
 

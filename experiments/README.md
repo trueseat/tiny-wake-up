@@ -1,4 +1,31 @@
-# Can a tiny network recognise a phrase from 3 recorded takes?
+# How small can it get?
+
+Validation scores, lower is better, standard error about 1.4. The score combines
+misses and wrong triggers over real and synthetic voices, averaged over phrases said
+after quiet and after other speech. 8-bit weights. "Add-ons" are noisy copies of the
+takes and 26 plain sound features.
+
+| Parameters | Network alone | With add-ons |
+|---|---|---|
+| 33,120 | 37.3 | 33.2 |
+| 4,344 | 42.5 | 36.0 |
+| 2,688 | 45.3 | 38.1 |
+| 2,216 | 44.9 | 38.5 |
+| **1,715 (shipped)** | 46.9 | **38.0** |
+| 1,216 | 51.0 | 41.3 |
+| 956 | 54.9 | 45.0 |
+
+Rule fixed before the last two were scored: ship the smallest within 2 points of
+38.0. Training was not equally long for every row. Many variants were compared on
+this one validation set, so the best scores flatter a little.
+
+The held-back test (`final_test.py`) was run once, on the shipped network only. With the
+threshold set as in the table below: real clean 3.8, noisy 7.6, other person 60.6,
+wrong word order 15.0; Ada clean 1.5, noisy 12.2.
+
+Order: `long.sh` (training), `final_scores.py`, `final_export.py`, `final_test.py`.
+
+# First round: can a tiny network recognise a phrase from 3 recorded takes?
 
 Throwaway experiment code, run from the repository root. Order: `dist_data.py`
 (teacher outputs), `student.py WIDTH MINUTES THREADS`, `evals.py FILE...`;
@@ -17,7 +44,6 @@ The sensitivity is set on the same 6 h, so these are optimistic.
 | Copy, width 64 | 33,120 | 2.4 | 30.5 | 28.9 | 44.0 | 7.9 | 24.5 |
 | Copy, width 32 | 11,456 | 1.9 | 42.1 | 27.7 | 44.5 | 7.9 | 32.4 |
 | Copy, width 16 | 4,464 | 2.9 | 57.4 | 30.8 | 24.5 | 13.3 | 46.3 |
-
 | Copy, width 64, longer training | 33,120 | 2.4 | 19.5 | 25.2 | 25.5 | 5.8 | 24.7 |
 | Copy, width 32, longer training | 11,456 | 2.4 | 29.5 | 23.5 | 37.5 | 7.9 | 33.6 |
 
