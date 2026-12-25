@@ -15,6 +15,24 @@ If it fires too often, enroll again with `--sensitivity -0.02`; if it misses you
 try `0.02`. Use the voice, room and microphone you will really use. Phrases of a
 second or so work better than very short ones.
 
+## Android app
+`rust/` has the same recogniser in Rust, and an app to try it on a phone (Android 10 or
+newer, 64-bit ARM). All of it is Rust; there is no Java or Kotlin.
+
+```
+export ANDROID_HOME=...            # needs an NDK, build-tools 35.0.0, platform 35
+rustup target add aarch64-linux-android
+rust/app/build.sh                  # makes rust/target/apk/aarch64/tinywake.apk
+```
+
+Record three takes, tap "Start listening", and say the phrase now and then. Tap "It missed
+me" or "False alarm" when it gets something wrong. "Save and share" makes a zip with the
+takes, the sound around every wake and miss, and a log. The app has no internet
+permission and uses the microphone only while it is open on the screen.
+
+The signing key in the repository is for test builds only. `cargo test` in `rust/` tests
+the recogniser; `experiments/rust_check.py` compares it with the Python one.
+
 ## How it works
 Sound becomes 12 loudness bands every 20 ms. The network turns them into one short
 vector per 40 ms, which is joined with 26 plain sound features. Your takes, plus
@@ -45,7 +63,7 @@ Held-back test, run once after all choices were made: speakers not used in train
 - It learns your voice, not only the phrase. Each person must enroll their own.
 - That is not security: some other voices do set it off.
 - No real Polish phrases were available for testing, apart from one recording.
-- It has not been tried with a live microphone.
+- It has not been tried with a live microphone. The app was tested only in an emulator.
 - 0.4 false triggers per hour of continuous speech is not yet good enough for an
   always-on device in a room with a TV.
 

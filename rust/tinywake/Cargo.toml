@@ -1,0 +1,9 @@
+[package]
+name = "tinywake"
+description = "Recognises a phrase from a few recorded takes"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+realfft = "3.5"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

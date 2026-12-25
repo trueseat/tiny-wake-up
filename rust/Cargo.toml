@@ -1,0 +1,16 @@
+[workspace]
+members = ["tinywake", "app"]
+default-members = ["tinywake"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[profile.release]
+lto = true
+strip = true
+
+# The recogniser is far too slow to use without optimisation.
+[profile.dev]
+opt-level = 2
