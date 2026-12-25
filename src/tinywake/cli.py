@@ -1,4 +1,5 @@
-"""tinywake data | train | evaluate | listen | record | test"""
+"""tinywake enroll | listen      any phrase, from a few takes, no training
+tinywake data | train | evaluate | listen --model | record | test      one fixed phrase"""
 
 import argparse
 import json
@@ -32,8 +33,48 @@ def _evaluate(args):
     print(json.dumps(evaluate(args.model, args.data), indent=2))
 
 
+def _record_takes(count: int) -> list[np.ndarray]:
+    import sounddevice as sd
+
+    takes = []
+    for i in range(count):
+        input(f"{i + 1}/{count}: press Enter, then say your phrase ")
+        audio = sd.rec(3 * SAMPLE_RATE, SAMPLE_RATE, 1, dtype="float32")
+        sd.wait()
+        takes.append(audio[:, 0])
+    return takes
+
+
+def _enroll(args):
+    from .evaluate import read_audio
+    from .tiny import enroll
+
+    takes = [read_audio(p) for p in args.files] or _record_takes(args.count)
+    try:
+        phrase = enroll(takes, args.sensitivity)
+    except ValueError as problem:
+        sys.exit(str(problem))
+    if phrase.seconds < 0.6:
+        print(f"This phrase is only {phrase.seconds:.1f} s long. A longer one is more reliable.")
+    if len(takes) < 3:
+        print("Three takes or more work better.")
+    phrase.save(args.out)
+    print(f"saved {args.out}")
+
+
 def _listen(args):
-    detector = Detector(args.model, args.threshold)
+    if args.model:
+        detector = Detector(args.model, args.threshold)
+        phrase = f'"{PHRASE}"'
+    else:
+        from .tiny import Listener, Phrase
+
+        if not args.phrase.exists():
+            sys.exit(f"{args.phrase} not found. Run `tinywake enroll` first.")
+        detector = Listener(Phrase.load(args.phrase))
+        if args.threshold is not None:
+            detector.phrase.threshold = args.threshold
+        phrase = "your phrase"
     if args.wav:
         from .evaluate import read_audio
 
@@ -44,7 +85,7 @@ def _listen(args):
         return
     import sounddevice as sd
 
-    print(f'Say "{PHRASE}". Ctrl-C stops.')
+    print(f"Say {phrase}. Ctrl-C stops.")
     with sd.InputStream(SAMPLE_RATE, CHUNK, channels=1, dtype="float32") as microphone:
         while True:
             chunk, _ = microphone.read(CHUNK)
@@ -94,6 +135,11 @@ def main(argv=None) -> None:
         p.set_defaults(run=run)
         return p
 
+    p = add("enroll", _enroll, "learn a phrase from a few takes")
+    p.add_argument("files", type=Path, nargs="*", help="one take each; without files it records")
+    p.add_argument("--count", type=int, default=3, help="takes to record")
+    p.add_argument("--out", type=Path, default=Path("phrase.npz"))
+    p.add_argument("--sensitivity", type=float, default=0.0, help="0.02 fires more often, -0.02 less")
     p = add("data", _data, "download and generate training data (about 25 GB)")
     p.add_argument("--data", type=Path, default=Path("data"))
     p = add("train", _train, "train and export a model")
@@ -105,8 +151,9 @@ def main(argv=None) -> None:
     p.add_argument("--data", type=Path, default=Path("data"))
     p.add_argument("--model", type=Path, default=DEFAULT_MODEL)
     p = add("listen", _listen, "print when the phrase is heard")
-    p.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    p.add_argument("--threshold", type=float, help="0 to 1; higher is stricter")
+    p.add_argument("phrase", type=Path, nargs="?", default=Path("phrase.npz"))
+    p.add_argument("--model", type=Path, help="use a trained fixed-phrase model instead")
+    p.add_argument("--threshold", type=float, help="replaces the stored one")
     p.add_argument("--wav", type=Path, help="read this file instead of the microphone")
     p = add("record", _record, "record yourself saying the phrase")
     p.add_argument("folder", type=Path)
