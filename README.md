@@ -222,7 +222,7 @@ triggers per hour. On the data used to choose the network, the two versions scor
 
 - It learns your voice, not only the phrase. Each person needs their own takes.
 - Phrases that start and sound alike set it off too: in a test with synthetic voices, "Hej Kasia", "Hej
-  Adam", "Hej Ola" and "Hej mamo" together woke "Hej Ada" about one time in four.
+  Adam", "Hej Ola" and "Hej mamo" woke "Hej Ada" in a fifth to a third of tries.
 - That is not security: some other voices do set it off.
 - About 0.5 false triggers per hour of continuous speech is not yet good enough for an always-on
   device in a room with a TV.
