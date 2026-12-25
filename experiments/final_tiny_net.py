@@ -8,7 +8,7 @@ import sys,time,ctypes,subprocess,json; sys.path.insert(0,"experiments")
 import numpy as np,torch,lab
 from torch import nn
 from torch.nn import functional as F
-from metric import runner,fit
+from metric import runner,fit,Saver
 from student import Sep,nparam
 SEE,HOP,LAG,FIRST=40,4,6,13          # FIRST: take's first step in a training clip, ceil((76+13-40)/4)
 SRC=r"""
@@ -76,7 +76,7 @@ def train(name,w,d,m1,m2,start=None,aug=0,seed=0,copy=20.,near=3.):
     if m1: m.train(); fit(m,m1,copying,lr=4e-3); torch.save((w,d,m.state_dict()),lab.L/f"{name}-copy.pt")
     if m2:
         l=clib(); B=Families(families=24,seed=seed); norm=Norm(); m.train(); k=6*B.f
-        opt=torch.optim.AdamW(m.parameters(),2e-3,weight_decay=1e-3); t0=time.time(); i=0; av=None
+        opt=torch.optim.AdamW(m.parameters(),2e-3,weight_decay=1e-3); av=None; keep=Saver(lab.L/f"{name}-resume.pt",m=m,opt=opt,norm=norm); t0,i=keep.t0,keep.i; B.r=np.random.default_rng((seed,i)); C.r=np.random.default_rng((seed,i,1))
         while (p:=(time.time()-t0)/60/m2)<1:
             for z in opt.param_groups: z["lr"]=2e-3*min(1,p*20+.05)*(np.cos(np.pi*p)/2+.5)+1e-5
             x,n,snd=B(96); n,snd=n.numpy(),snd.numpy(); bg=x[k:]
@@ -91,7 +91,7 @@ def train(name,w,d,m1,m2,start=None,aug=0,seed=0,copy=20.,near=3.):
             s=score_some(l,u,E,qi,L,I32(np.repeat(np.arange(len(qi)),cols.shape[1])),I32(cols.ravel())).reshape(cols.shape)
             y=-s/.05; N=(y[:,2:]+torch.from_numpy(np.take_along_axis(W,hard,1))).masked_fill(torch.from_numpy(~np.take_along_axis(neg,hard,1)),-1e9).logsumexp(1,keepdim=True)
             match=(torch.logaddexp(y[:,:2],N)-y[:,:2]).mean(); c=copying()
-            opt.zero_grad(); (match+copy*c).backward(); nn.utils.clip_grad_norm_(m.parameters(),1.); opt.step(); i+=1
+            opt.zero_grad(); (match+copy*c).backward(); nn.utils.clip_grad_norm_(m.parameters(),1.); opt.step(); i+=1; keep(i)
             q=np.array([float(match),float(s[:,:2].mean()),float(s[:,2:].amin(1).mean()),float(c)]); av=q if av is None else av*.98+q*.02
             if i%250==0: print(f"{(time.time()-t0)/60:.1f} min both step {i} match {av[0]:.3f} same {av[1]:.3f} closest wrong {av[2]:.3f} copy {av[3]:.3f}",flush=True)
         print(i,"steps",flush=True); torch.save((w,d,m.state_dict()),lab.L/f"{name}.pt")

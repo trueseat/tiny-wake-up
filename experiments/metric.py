@@ -56,6 +56,18 @@ def fit(m,minutes,step_loss,lr=3e-3,wd=1e-3):
         if i%200==0: print(f"{(time.time()-t0)/60:.1f} min step {i} loss {a:.3f}",flush=True)
     m.eval(); return m
 
+class Saver:
+    """Saves a run every two minutes and picks it up again after a restart."""
+    def __init__(s,path,**parts):
+        s.path,s.parts,s.last,s.i=path,parts,time.time(),0; s.t0=time.time()
+        if path.exists():
+            q=torch.load(path,weights_only=False); s.i=q["i"]; s.t0-=q["spent"]; print(f"continuing from step {s.i}, {q['spent']/60:.1f} min",flush=True)
+            for k,v in parts.items(): v.load_state_dict(q[k]) if hasattr(v,"load_state_dict") else v.__dict__.update(q[k])
+    def __call__(s,i):
+        if time.time()-s.last<120: return
+        s.last=time.time(); q={k:v.state_dict() if hasattr(v,"state_dict") else v.__dict__ for k,v in s.parts.items()}
+        t=s.path.with_suffix(".tmp"); torch.save(dict(q,i=i,spent=time.time()-s.t0),t); t.replace(s.path)
+
 def runner(m,see=76,hop=8):
     """Model to the plain function lab.evaluate wants."""
     def f(x):

@@ -7,7 +7,7 @@ import sys,time; sys.path.insert(0,"experiments")
 import numpy as np,torch,lab
 from torch import nn
 from torch.nn import functional as F
-from metric import fit,runner
+from metric import fit,runner,Saver
 from student import Sep,nparam
 from recipe import Copy
 SEE,HOP,LAG=40,4,6
@@ -39,17 +39,17 @@ def goal(e,n,snd,fam,g,gend,near=3.,t=.05):
     w=torch.ones(len(qi),len(e)); w[:,:k][same&(v>=3)[None]]=near
     N=(s+w.log()).masked_fill(~neg,-1e9).logsumexp(1,keepdim=True); P=s[:,:k]; l=(torch.logaddexp(P,N)-P)[pos].mean()
     return l,[float(S[:,:k][pos].mean()),float(S[:,:k][neg[:,:k]&same].mean()),float(S.masked_fill(~neg,9).amin(1).mean())]
-def tune(m,mins,wc,fam,seed):
+def tune(m,mins,wc,fam,seed,name="tune"):
     from lab_softdtw_1 import Families,Norm
     B=Families(families=fam,seed=seed); norm=Norm(); C=Copy(seed=seed+1); k=6*fam; m.train(); b=2*fam
     with torch.no_grad():
         for _ in range(20): x,_,_=B(b); y=m(x[k:]); norm(y,y)
-    opt=torch.optim.AdamW(m.parameters(),1e-3,weight_decay=1e-3); t0=time.time(); i=0; a=None
+    opt=torch.optim.AdamW(m.parameters(),1e-3,weight_decay=1e-3); a=None; keep=Saver(lab.L/f"{name}-resume.pt",m=m,opt=opt,norm=norm); t0,i=keep.t0,keep.i; B.r=np.random.default_rng((seed,i)); C.r=np.random.default_rng((seed,i,1))
     while (p:=(time.time()-t0)/60/mins)<1:
         for z in opt.param_groups: z["lr"]=1e-5+(1e-3-1e-5)*min(1,p*20+.05)*(np.cos(np.pi*p)/2+.5)
         g,ge=(0,0) if p>.8 else (.1*(.2**min(1,p/.6)),.02)
         x,n,snd=B(b); e=m(x); l,see=goal(norm(e,e[k:]),n,snd,fam,g,ge); c=copy_loss(m,C)
-        opt.zero_grad(); (l+wc*c).backward(); nn.utils.clip_grad_norm_(m.parameters(),1.); opt.step(); i+=1
+        opt.zero_grad(); (l+wc*c).backward(); nn.utils.clip_grad_norm_(m.parameters(),1.); opt.step(); i+=1; keep(i)
         r=np.array([float(l),*see,float(c)]); a=r if a is None else a*.98+r*.02
         if i%100==0: print(f"{(time.time()-t0)/60:.1f} min step {i} smoothing {g:.3f} loss {a[0]:.3f} same {a[1]:.3f} near {a[2]:.3f} closest wrong {a[3]:.3f} copy {a[4]:.3f}",flush=True)
     print(i,"steps",flush=True); return m.eval()
@@ -72,7 +72,7 @@ if __name__=="__main__":
     else:
         name=v[2]
         if v[1]=="copy": m=Compact(int(v[3])); C=Copy(seed=1+seed); print(nparam(m),"parameters",flush=True); fit(m,float(v[4]),lambda: copy_loss(m,C))
-        else: m=tune(load(v[3]),float(v[4]),float(o.get("copy",20)),int(o.get("families",16)),seed)
+        else: m=tune(load(v[3]),float(v[4]),float(o.get("copy",20)),int(o.get("families",16)),seed,name)
         p=lab.L/f"{name}.pt"; torch.save((m.w,m.state_dict()),p); f=build(p)[0]
         x=np.load(lab.L/"val-neg.npy",mmap_mode="r")[:3000]; print("causal check",f(x).shape,float(np.abs(f(x)[:300]-f(x[:1236])).max()),flush=True)
         if "noeval" not in v: both(name,f,f"{nparam(m)} parameters")
