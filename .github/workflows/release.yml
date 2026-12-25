@@ -1,4 +1,4 @@
-# Push a tag such as v0.1.0: tests, builds and signs the Android app, and drafts a release.
+# Push a tag such as v0.2.0: tests, builds and signs the Android app, and drafts a release.
 # Started by hand it does the same without the release, to check the key and the build.
 # Needs the secrets TINYWAKE_KEYSTORE_BASE64 and TINYWAKE_KEYSTORE_PASSWORD (see README).
 name: Release
@@ -79,6 +79,7 @@ jobs:
           mkdir release
           cp rust/target/apk/aarch64/tinywake.apk "release/tinywake-$VERSION-android-arm64.apk"
           python3 rust/app/licences.py > release/THIRD-PARTY-LICENSES.txt
+          cp NOTICE release/NOTICE.txt
           cd release
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ./*.apk | grep SHA-256
           sha256sum -- * > "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS.txt

@@ -10,15 +10,16 @@ as numbers) were computed from the material below. None of it is included as sou
   imitate it.
 - LibriSpeech, Multilingual LibriSpeech and FLEURS, CC BY 4.0.
 - Room Impulse Response and Noise Database (OpenSLR 28), Apache License 2.0.
-- Synthetic speech from these Piper voices, by the licence in each voice's model card:
-    CC0          gosia, mc_speech, jirka, lili, dmitri
-    CC BY 4.0    libritts_r, mls (German and Dutch), artur, aru
-    CC BY-SA 4.0 northern_english_male
-    CC BY-NC-SA 4.0, not for commercial use
-                 semaine, hfc_female, hfc_male
-    Not stated in the card
-                 jenny_dioco, kusal, irina
+- Synthetic speech from these Piper voices (https://huggingface.co/rhasspy/piper-voices), by
+  the licence in each voice's model card:
+    CC0          gosia, mc_speech, jirka, lili, thorsten, dmitri, joe, kathleen, mike, gilles,
+                 berta, nathalie
+    CC BY 4.0    libritts (high), mls (German and Dutch), natasha, aru
+  Some were built from two other voices: hifi_tts_92 (Hi-Fi Multi-Speaker English TTS Dataset,
+  NVIDIA Corporation, CC BY 4.0) and rdh (CC0).
 
-Whether the terms of training voices extend to a network trained on their speech is not
-settled. For commercial use, take legal advice or train again without the voices in the
-last two groups (TRAIN_VOICES in src/tinywake/tts.py).
+All of this material allows commercial use. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
+asks for credit, so keep this file with copies of the network. The licences of the voices and of
+the voices they were built from can be checked with experiments/voice_licences.py.
+
+Version 0.1 was different: some of its training voices were for non-commercial use only.

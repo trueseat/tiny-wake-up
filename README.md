@@ -46,7 +46,7 @@ base64 < ~/tinywake.keystore | tr -d '\n' | gh secret set TINYWAKE_KEYSTORE_BASE
 gh secret set TINYWAKE_KEYSTORE_PASSWORD
 ```
 
-Then push a tag that matches the version in `rust/Cargo.toml`, such as `v0.1.0`. GitHub runs the
+Then push a tag that matches the version in `rust/Cargo.toml`, such as `v0.2.0`. GitHub runs the
 tests, builds and signs the app, and drafts a release for you to check and publish. To try the
 build without a release, start the "Release" workflow by hand.
 
@@ -86,7 +86,7 @@ The first word is `esp32`, `esp32s3`, `esp32c3` or `esp32c6`. Instead of the zip
 a folder of wav files (16 kHz, one channel, 16 bits). The board then prints:
 
 ```
-check: stored take heard, distance 0.173, threshold 0.346
+check: stored take heard, distance 0.180, threshold 0.341
 check: listening takes 3% of the processor
 listening
 WAKE at 12.4 s, distance 0.301
@@ -188,10 +188,14 @@ helped small networks most: noisy copies of the takes, and adding the plain feat
 The rule was fixed before the last two were scored: take the smallest within 2 points of
 38.0. The weights were then stored in 8 bits.
 
-**7. One final test.** Speakers and speech never used before were scored once, after all
+**7. Train again on free material.** Version 0.2 repeats the training with only voices that allow
+commercial use, checked down to the voices they were built from. Of four networks trained the
+same way, the best on validation (38.2, against 38.3 for version 0.1) was kept.
+
+**8. One final test.** Speakers and speech never used before were scored once, after all
 choices were made. Those are the numbers below.
 
-**8. Rewrite in Rust.** It gives the same numbers as Python to about five digits, and works on
+**9. Rewrite in Rust.** It gives the same numbers as Python to about five digits, and works on
 sound as it arrives. For chips without hardware for fractions, the slowest step (the Fourier
 transform) uses whole numbers, which more than halved the work on an ESP32-C3.
 
@@ -203,18 +207,22 @@ The final test: 3 takes, 6 hours of Polish and English speech, new speakers.
 
 | | Real voices (100 people, two joined English words) | "Hej Ada" (16 synthetic voices) |
 |---|---|---|
-| Missed, clean | 3.8% | 1.7% |
-| Missed, with echo and noise | 9.8% | 16.2% |
-| Missed when another person says it | 68.3% | 83.3% |
-| Fires on the two words swapped | 8.5% | not tested |
-| False triggers per hour, average | 0.38 | 0.34 |
-| False triggers per hour, worst phrase | 2.5 | 1.0 |
+| Missed, clean | 7.6% | 4.2% |
+| Missed, with echo and noise | 8.8% | 15.6% |
+| Missed when another person says it | 69.6% | 74.5% |
+| Fires on the two words swapped | 8.0% | not tested |
+| False triggers per hour, average | 0.46 | 0.30 |
+| False triggers per hour, worst phrase | 3.0 | 0.8 |
+
+Version 0.1 used some training voices that do not allow commercial use. On the same test it
+missed fewer clean takes of real voices (3.8%) and about as many in noise (9.8%), with 0.38 false
+triggers per hour. On the data used to choose the network, the two versions scored the same.
 
 ## Limits
 
 - It learns your voice, not only the phrase. Each person needs their own takes.
 - That is not security: some other voices do set it off.
-- 0.4 false triggers per hour of continuous speech is not yet good enough for an always-on
+- About 0.5 false triggers per hour of continuous speech is not yet good enough for an always-on
   device in a room with a TV.
 - Real Polish phrases have hardly been tested: one recording, and a first try on a phone.
 
@@ -235,5 +243,5 @@ voices in the tests are from Google's Speech Commands.
 
 ## Licence
 
-[Apache-2.0](LICENSE). Some of the synthetic voices used to train the network are licensed for
-non-commercial use only. If you plan commercial use, read [`NOTICE`](NOTICE) first.
+[Apache-2.0](LICENSE), also for commercial use. The network was trained only on material whose
+licence allows that. Some of it asks for credit, so keep [`NOTICE`](NOTICE) with your copy.

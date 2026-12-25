@@ -1,3 +1,26 @@
+# Version 0.2: only voices that allow commercial use
+
+Same network and training as 0.1, other synthetic voices (`voice_licences.py` checks them,
+`clean_run.sh` trains). Four seeds; the best on validation was exported, then tested once.
+
+| | Validation score |
+|---|---|
+| Seeds 0, 1, 2, 3 | 39.0, **38.2**, 38.3, 38.4 |
+| Version 0.1, same data | 38.3 |
+
+Held-back test (`final_test.py`), with the threshold `enroll` picks. The synthetic test voices
+also changed, so 0.1 was scored again on the same data.
+
+| | Real, 0.1 | Real, 0.2 | Ada, 0.1 | Ada, 0.2 |
+|---|---|---|---|---|
+| Missed, clean | 3.8% | 7.6% | 3.8% | 4.2% |
+| Missed, noisy | 9.8% | 8.8% | 14.0% | 15.6% |
+| Missed, other person | 68.3% | 69.6% | 72.7% | 74.5% |
+| Swapped words fire | 8.5% | 8.0% | | |
+| False triggers per hour | 0.38 | 0.46 | 0.36 | 0.30 |
+
+The clean result on real voices is 16 misses of 210 against 8. Everything below is about 0.1.
+
 # How small can it get?
 
 Validation scores, lower is better, standard error about 1.4. The score combines
@@ -11,7 +34,7 @@ takes and 26 plain sound features.
 | 4,344 | 42.5 | 36.0 |
 | 2,688 | 45.3 | 38.1 |
 | 2,216 | 44.9 | 38.5 |
-| **1,715 (shipped)** | 46.9 | **38.0** |
+| **1,715 (shipped in 0.1)** | 46.9 | **38.0** |
 | 1,216 | 51.0 | 41.3 |
 | 956 | 54.9 | 45.0 |
 
