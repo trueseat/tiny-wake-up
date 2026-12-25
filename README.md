@@ -39,6 +39,17 @@ read -rs TINYWAKE_KEYSTORE_PASSWORD && export TINYWAKE_KEYSTORE_PASSWORD
 rust/app/build.sh
 ```
 
+**Release from GitHub.** Save the key as two repository secrets, once:
+
+```
+base64 < ~/tinywake.keystore | tr -d '\n' | gh secret set TINYWAKE_KEYSTORE_BASE64
+gh secret set TINYWAKE_KEYSTORE_PASSWORD
+```
+
+Then push a tag that matches the version in `rust/Cargo.toml`, such as `v0.1.0`. GitHub runs the
+tests, builds and signs the app, and drafts a release for you to check and publish. To try the
+build without a release, start the "Release" workflow by hand.
+
 ## ESP32
 
 You need an ESP32, ESP32-S3, ESP32-C3 or ESP32-C6 board and an I2S microphone, such as the

@@ -1,0 +1,92 @@
+# Push a tag such as v0.1.0: tests, builds and signs the Android app, and drafts a release.
+# Started by hand it does the same without the release, to check the key and the build.
+# Needs the secrets TINYWAKE_KEYSTORE_BASE64 and TINYWAKE_KEYSTORE_PASSWORD (see README).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST: "1.97.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q -e '.[dev]'
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          cd rust
+          cargo "+$RUST" test --locked -p tinywake
+
+  android:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write # to draft the release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the app's build number is the number of commits
+          persist-credentials: false
+      - name: Check the version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' rust/Cargo.toml)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME, but rust/Cargo.toml says $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install the tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;28.2.13676358" "build-tools;35.0.0" "platforms;android-35" > /dev/null || true
+          test -d "$ANDROID_HOME/ndk/28.2.13676358"
+          rustup toolchain install "$RUST" --profile minimal -t aarch64-linux-android
+          rustup default "$RUST"
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TINYWAKE_KEYSTORE_BASE64 }}
+          TINYWAKE_KEYSTORE_PASSWORD: ${{ secrets.TINYWAKE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$TINYWAKE_KEYSTORE_PASSWORD" ]; then
+            echo "::error::set the secrets TINYWAKE_KEYSTORE_BASE64 and TINYWAKE_KEYSTORE_PASSWORD"
+            exit 1
+          fi
+          export TINYWAKE_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          trap 'rm -f "$TINYWAKE_KEYSTORE"' EXIT
+          (umask 077 && printf %s "$KEYSTORE_BASE64" | base64 -d > "$TINYWAKE_KEYSTORE")
+          unset KEYSTORE_BASE64
+          rust/app/build.sh
+      - name: Collect the files
+        run: |
+          mkdir release
+          cp rust/target/apk/aarch64/tinywake.apk "release/tinywake-$VERSION-android-arm64.apk"
+          python3 rust/app/licences.py > release/THIRD-PARTY-LICENSES.txt
+          cd release
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ./*.apk | grep SHA-256
+          sha256sum -- * > "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Draft the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --draft \
+            --verify-tag --title "tiny-wake-up $VERSION" --notes-file .github/release-notes.md
